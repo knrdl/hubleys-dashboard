@@ -31,7 +31,14 @@ const config: Config = {
     { locale: 'uk', key: 'common', loader: async () => (await import('./uk/common.json')).default },
     { locale: 'uk', key: 'dashboard', routes: ['/'], loader: async () => (await import('./uk/dashboard.json')).default },
     { locale: 'uk', key: 'settings', routes: [/^\/settings/], loader: async () => (await import('./uk/settings.json')).default },
-    { locale: 'uk', key: 'weather', routes: ['/', '/weather', '/settings/weather'], loader: async () => (await import('./uk/weather.json')).default }
+    { locale: 'uk', key: 'weather', routes: ['/', '/weather', '/settings/weather'], loader: async () => (await import('./uk/weather.json')).default },
+
+    { locale: 'ar', key: 'calendar', routes: ['/', '/calendar'], loader: async () => (await import('./ar/calendar.json')).default },
+    { locale: 'ar', key: 'clock', routes: [/^\/clock/], loader: async () => (await import('./ar/clock.json')).default },
+    { locale: 'ar', key: 'common', loader: async () => (await import('./ar/common.json')).default },
+    { locale: 'ar', key: 'dashboard', routes: ['/'], loader: async () => (await import('./ar/dashboard.json')).default },
+    { locale: 'ar', key: 'settings', routes: [/^\/settings/], loader: async () => (await import('./ar/settings.json')).default },
+    { locale: 'ar', key: 'weather', routes: ['/', '/weather', '/settings/weather'], loader: async () => (await import('./ar/weather.json')).default }
   ]
 }
 
