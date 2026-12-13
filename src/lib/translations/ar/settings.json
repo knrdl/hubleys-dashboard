@@ -1,0 +1,61 @@
+{
+  "nav": {
+    "background": "الخلفية",
+    "weather": "الطقس",
+    "dashboard": "لوحة التحكم",
+    "system": "النظام",
+    "admin": "الإدارة"
+  },
+  "bg": {
+    "image": "الصورة",
+    "image-static": "صورة ثابتة",
+    "image-random": "صور عشوائية",
+    "particleslist": {
+      "": "بلا",
+      "bubbles": "فقاعات",
+      "circles": "دوائر",
+      "drizzle": "رذاذ",
+      "leaves": "أوراق شجر",
+      "rain": "مطر",
+      "snow": "ثلج",
+      "squares": "مربعات",
+      "stars": "نجوم",
+      "triangles": "مثلثات"
+    },
+    "particles": "الجزيئات",
+    "no-blur": "بلا تمويه",
+    "dark-blur": "تمويه داكن",
+    "light-blur": "تمويه فاتح",
+    "effects": "التأثيرات",
+    "dot-matrix": "مصفوفة نقطية"
+  },
+  "dashboard": {
+    "layout": "التخطيط",
+    "layout-center": "توسيط المربعات على الشاشة",
+    "layout-wide": "ملء الشاشة بالمربعات",
+    "position": "الموضع",
+    "position-top": "المربعات في الأعلى",
+    "position-bottom": "المربعات في الأسفل",
+    "position-split": "المربعات في صفحة إضافية",
+    "features": "الميزات"
+  },
+  "weather": {
+    "from-zip-code": "من الرمز البريدي",
+    "from-geolocation": "من الموقع الجغرافي",
+    "zip-code": "الرمز البريدي",
+    "country-code": "رمز الدولة (حرفان)",
+    "detect-geolocation": "تحديد موقعك الحالي",
+    "no-geolocation": "متصفحك لا يدعم تحديد الموقع الجغرافي.",
+    "geolocation-lonlat": "الموقع المُعدّ",
+    "geolocation-map": "عرض على الخريطة",
+    "geolocation-not-configured": "لم يُضبط أي موقع بعد."
+  },
+  "admin": {
+    "reload-app": "إعادة تحميل التطبيق",
+    "auth-data": "بيانات المصادقة الخاصة بك",
+    "about-app": "حول التطبيق"
+  },
+  "msg": {
+    "saved": "تم حفظ الإعدادات"
+  }
+}

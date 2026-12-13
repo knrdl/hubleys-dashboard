@@ -1,0 +1,12 @@
+{
+  "msg": {
+    "missing-calendars": "بعض التقويمات مفقودة",
+    "no-events": "لا توجد أحداث قادمة"
+  },
+  "yesterday": "أمس",
+  "today": "اليوم",
+  "tomorrow": "غدًا",
+  "from": "من",
+  "to": "إلى",
+  "relevant-today": "مهم اليوم"
+}

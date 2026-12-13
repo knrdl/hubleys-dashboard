@@ -1,0 +1,11 @@
+{
+  "feelslike": "الإحساس الفعلي",
+  "gust": "الهبّات",
+  "humidity": "الرطوبة",
+  "temperature": "درجة الحرارة",
+  "visibility": "مدى الرؤية",
+  "pressure": "الضغط",
+  "wind": "الرياح",
+  "metric": "متري",
+  "imperial": "إمبراطوري"
+}
