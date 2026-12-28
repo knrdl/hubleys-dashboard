@@ -12,7 +12,7 @@
     if (!entry.dtstart || !entry.dtend) return false
     if (entry.dtstart.includes('T') || entry.dtend.includes('T')) return entry.dtstart.split('T')[0] === entry.dtend.split('T')[0]
     const dat = new Date(entry.dtstart)
-    dat.setDate(dat.getDate() + 1)
+    dat.setUTCDate(dat.getUTCDate() + 1)
     return dat.toISOString().split('T')[0] === entry.dtend
   }
 
@@ -22,6 +22,11 @@
     if (isSingleDayEvent(entry)) return start === today
     const stop = entry.dtend?.split('T')[0]
     return start <= today && stop >= today
+  }
+
+  // A date-only value is a calendar day, not midnight UTC in the viewer's time zone.
+  function calendarDate(dt: string) {
+    return new Date(dt && !dt.includes('T') ? dt + 'T00:00:00' : dt)
   }
 
   function fmtDate(dt: string) {
@@ -35,13 +40,13 @@
         hour: '2-digit',
         minute: '2-digit'
       })
-    else return new Date(dt).toLocaleDateString(userLang, { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' })
+    else return calendarDate(dt).toLocaleDateString(userLang, { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' })
   }
 
   const dateJump = (dayDiff: number) => {
     const date = new Date()
     date.setDate(date.getDate() + dayDiff)
-    return date.toISOString().split('T')[0]
+    return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-')
   }
 </script>
 
@@ -72,7 +77,7 @@
             {:else if date === dateJump(1)}
               {$t('calendar.tomorrow')}
             {:else}
-              {new Date(entry.dtstart).toLocaleDateString(userLang, { weekday: 'short', day: '2-digit', month: '2-digit' })}
+              {calendarDate(entry.dtstart).toLocaleDateString(userLang, { weekday: 'short', day: '2-digit', month: '2-digit' })}
             {/if}
             {#if entry.dtstart?.includes('T') && entry.dtend?.includes('T')}
               {new Date(entry.dtstart).toLocaleTimeString(userLang, { hour: '2-digit', minute: '2-digit' })} &ndash;
@@ -95,8 +100,8 @@
               minute: '2-digit'
             })}
           {:else}
-            {new Date(entry.dtstart).toLocaleDateString(userLang, { weekday: 'short', day: '2-digit', month: '2-digit' })} &ndash;
-            {new Date(entry.dtend).toLocaleDateString(userLang, { weekday: 'short', day: '2-digit', month: '2-digit' })}
+            {calendarDate(entry.dtstart).toLocaleDateString(userLang, { weekday: 'short', day: '2-digit', month: '2-digit' })} &ndash;
+            {calendarDate(entry.dtend).toLocaleDateString(userLang, { weekday: 'short', day: '2-digit', month: '2-digit' })}
           {/if}
         </time>
         <span class="text-base text-gray-600 dark:text-gray-400" class:font-semibold={!compactMode}>
