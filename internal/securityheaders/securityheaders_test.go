@@ -10,7 +10,7 @@ import (
 func TestStaticHeadersOnAllResponses(t *testing.T) {
 	handler := Middleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		w.Write([]byte(`{}`))
+		_, _ = w.Write([]byte(`{}`))
 	}))
 
 	rec := httptest.NewRecorder()
@@ -37,7 +37,7 @@ func TestCSPOnHTMLResponses(t *testing.T) {
 			if writeExplicitHeader {
 				w.WriteHeader(http.StatusOK)
 			}
-			w.Write([]byte("<html></html>"))
+			_, _ = w.Write([]byte("<html></html>"))
 		}))
 
 		rec := httptest.NewRecorder()
@@ -53,7 +53,7 @@ func TestCSPNotOnOtherContentTypes(t *testing.T) {
 	for _, ct := range []string{"application/json", "application/problem+json", "text/css", "text/javascript", "image/png"} {
 		handler := Middleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Content-Type", ct)
-			w.Write([]byte("x"))
+			_, _ = w.Write([]byte("x"))
 		}))
 
 		rec := httptest.NewRecorder()

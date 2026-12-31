@@ -34,7 +34,7 @@ func icsNow(summary string, dayOffset int) string {
 func calendarTestEnv(t *testing.T, failfast time.Duration, cals []*sysconfig.Calendar) (*userconfig.Server, *sysconfig.Server, *calendar.Client, *httptest.Server) {
 	t.Helper()
 	icsSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		fmt.Fprint(w, icsNow("Team sync", 1))
+		_, _ = fmt.Fprint(w, icsNow("Team sync", 1))
 	}))
 	t.Cleanup(icsSrv.Close)
 
@@ -103,7 +103,7 @@ func TestCalendarPageNoCalendars(t *testing.T) {
 
 func TestCalendarPagePartialError(t *testing.T) {
 	good := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		fmt.Fprint(w, icsNow("Good event", 1))
+		_, _ = fmt.Fprint(w, icsNow("Good event", 1))
 	}))
 	t.Cleanup(good.Close)
 	bad := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -175,7 +175,7 @@ func TestCalendarWidgetRender(t *testing.T) {
 			sb.WriteString("SUMMARY:Event " + fmt.Sprint(i) + "\r\nEND:VEVENT\r\n")
 		}
 		sb.WriteString("END:VCALENDAR\r\n")
-		fmt.Fprint(w, sb.String())
+		_, _ = fmt.Fprint(w, sb.String())
 	}))
 	t.Cleanup(many.Close)
 

@@ -158,7 +158,7 @@ func newMockServer(t *testing.T, response string, statusCode int) *httptest.Serv
 	t.Helper()
 	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(statusCode)
-		w.Write([]byte(response))
+		_, _ = w.Write([]byte(response))
 	}))
 }
 
@@ -285,7 +285,7 @@ func TestQueryCurrentWeather_CacheHit(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		callCount++
 		w.WriteHeader(http.StatusOK)
-		w.Write([]byte(mockOWMResponse))
+		_, _ = w.Write([]byte(mockOWMResponse))
 	}))
 	defer server.Close()
 
@@ -534,7 +534,7 @@ func TestQueryWeatherForecast_CacheHit(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		callCount++
 		w.WriteHeader(http.StatusOK)
-		w.Write([]byte(mockOWMForecastResponse))
+		_, _ = w.Write([]byte(mockOWMForecastResponse))
 	}))
 	defer server.Close()
 
@@ -911,7 +911,7 @@ func TestQueryCurrentWeatherFailfast_ZeroTimeoutSkips(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		callCount++
 		w.WriteHeader(http.StatusOK)
-		w.Write([]byte(mockOWMResponse))
+		_, _ = w.Write([]byte(mockOWMResponse))
 	}))
 	defer server.Close()
 
@@ -949,7 +949,7 @@ func TestQueryCurrentWeatherFailfast_CacheAndClear(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		callCount++
 		w.WriteHeader(http.StatusOK)
-		w.Write([]byte(mockOWMResponse))
+		_, _ = w.Write([]byte(mockOWMResponse))
 	}))
 	defer server.Close()
 

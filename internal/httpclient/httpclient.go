@@ -55,7 +55,7 @@ func FetchCached[T any](httpClient *http.Client, cache *httpcache.Cache, req *ht
 		var zero T
 		return zero, &FetchError{Err: err}
 	}
-	defer res.Body.Close()
+	defer func() { _ = res.Body.Close() }()
 
 	if res.StatusCode != http.StatusOK {
 		var zero T

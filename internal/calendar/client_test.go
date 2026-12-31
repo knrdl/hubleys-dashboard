@@ -32,11 +32,11 @@ func testCalendar(url string) *sysconfig.Calendar {
 
 func TestQueryEntries(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		fmt.Fprint(w, icsAroundNow("Later event", 2))
+		_, _ = fmt.Fprint(w, icsAroundNow("Later event", 2))
 	}))
 	t.Cleanup(srv.Close)
 	srv2 := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		fmt.Fprint(w, icsAroundNow("Sooner event", 1))
+		_, _ = fmt.Fprint(w, icsAroundNow("Sooner event", 1))
 	}))
 	t.Cleanup(srv2.Close)
 
@@ -56,7 +56,7 @@ func TestQueryEntries(t *testing.T) {
 
 func TestQueryEntriesPartialFailure(t *testing.T) {
 	good := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		fmt.Fprint(w, icsAroundNow("Good event", 1))
+		_, _ = fmt.Fprint(w, icsAroundNow("Good event", 1))
 	}))
 	t.Cleanup(good.Close)
 	bad := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -78,7 +78,7 @@ func TestQueryEntriesFailfastSkipped(t *testing.T) {
 	var hits atomic.Int32
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		hits.Add(1)
-		fmt.Fprint(w, icsAroundNow("Event", 1))
+		_, _ = fmt.Fprint(w, icsAroundNow("Event", 1))
 	}))
 	t.Cleanup(srv.Close)
 
@@ -95,7 +95,7 @@ func TestQueryEntriesFailfastSkipped(t *testing.T) {
 func TestQueryEntriesFailfastTimeout(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		time.Sleep(500 * time.Millisecond)
-		fmt.Fprint(w, icsAroundNow("Slow event", 1))
+		_, _ = fmt.Fprint(w, icsAroundNow("Slow event", 1))
 	}))
 	t.Cleanup(srv.Close)
 
@@ -114,7 +114,7 @@ func TestFetchBasicAuthAndCacheKey(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		gotAuth.Store(r.Header.Get("Authorization"))
 		gotPath.Store(r.URL.String())
-		fmt.Fprint(w, icsAroundNow("Auth event", 1))
+		_, _ = fmt.Fprint(w, icsAroundNow("Auth event", 1))
 	}))
 	t.Cleanup(srv.Close)
 
@@ -154,7 +154,7 @@ func TestQueryEntriesParallel(t *testing.T) {
 	slow := func(summary string) *httptest.Server {
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			time.Sleep(300 * time.Millisecond)
-			fmt.Fprint(w, icsAroundNow(summary, 1))
+			_, _ = fmt.Fprint(w, icsAroundNow(summary, 1))
 		}))
 		t.Cleanup(srv.Close)
 		return srv
@@ -178,7 +178,7 @@ func TestClearCache(t *testing.T) {
 	var hits atomic.Int32
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		hits.Add(1)
-		fmt.Fprint(w, icsAroundNow("Event", 1))
+		_, _ = fmt.Fprint(w, icsAroundNow("Event", 1))
 	}))
 	t.Cleanup(srv.Close)
 
@@ -209,7 +209,7 @@ func TestFetchCachedOnce(t *testing.T) {
 	var hits atomic.Int32
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		hits.Add(1)
-		fmt.Fprint(w, icsAroundNow("Cached event", 1))
+		_, _ = fmt.Fprint(w, icsAroundNow("Cached event", 1))
 	}))
 	t.Cleanup(srv.Close)
 

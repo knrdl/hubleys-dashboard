@@ -14,8 +14,8 @@ import (
 
 func TestFindInDir_ExactBase(t *testing.T) {
 	dir := t.TempDir()
-	os.WriteFile(filepath.Join(dir, "grafana.svg"), []byte("svg"), 0644)
-	os.WriteFile(filepath.Join(dir, "grafana.png"), []byte("png"), 0644)
+	_ = os.WriteFile(filepath.Join(dir, "grafana.svg"), []byte("svg"), 0644)
+	_ = os.WriteFile(filepath.Join(dir, "grafana.png"), []byte("png"), 0644)
 
 	got := findInDir(dir, "grafana.svg")
 	if got != filepath.Join(dir, "grafana.svg") {
@@ -25,7 +25,7 @@ func TestFindInDir_ExactBase(t *testing.T) {
 
 func TestFindInDir_NameWithoutExt(t *testing.T) {
 	dir := t.TempDir()
-	os.WriteFile(filepath.Join(dir, "grafana.svg"), []byte("svg"), 0644)
+	_ = os.WriteFile(filepath.Join(dir, "grafana.svg"), []byte("svg"), 0644)
 
 	got := findInDir(dir, "grafana")
 	if got != filepath.Join(dir, "grafana.svg") {
@@ -35,7 +35,7 @@ func TestFindInDir_NameWithoutExt(t *testing.T) {
 
 func TestFindInDir_NotFound(t *testing.T) {
 	dir := t.TempDir()
-	os.WriteFile(filepath.Join(dir, "grafana.svg"), []byte("svg"), 0644)
+	_ = os.WriteFile(filepath.Join(dir, "grafana.svg"), []byte("svg"), 0644)
 
 	got := findInDir(dir, "nonexistent")
 	if got != "" {
@@ -60,7 +60,7 @@ func TestFindInDir_NonexistentDir(t *testing.T) {
 
 func TestFindInDir_SkipsDirectories(t *testing.T) {
 	dir := t.TempDir()
-	os.Mkdir(filepath.Join(dir, "grafana"), 0755)
+	_ = os.Mkdir(filepath.Join(dir, "grafana"), 0755)
 
 	got := findInDir(dir, "grafana")
 	if got != "" {
@@ -73,7 +73,7 @@ func TestFindInDir_SkipsDirectories(t *testing.T) {
 func TestHandler_ServesFromLogosDir(t *testing.T) {
 	logosDir := t.TempDir()
 	fallbackDir := t.TempDir()
-	os.WriteFile(filepath.Join(logosDir, "custom.png"), []byte("custom-png-data"), 0644)
+	_ = os.WriteFile(filepath.Join(logosDir, "custom.png"), []byte("custom-png-data"), 0644)
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /logo/{slug}", Handler(logosDir, fallbackDir))
@@ -96,7 +96,7 @@ func TestHandler_ServesFromLogosDir(t *testing.T) {
 func TestHandler_ServesFromLogosDirWithExt(t *testing.T) {
 	logosDir := t.TempDir()
 	fallbackDir := t.TempDir()
-	os.WriteFile(filepath.Join(logosDir, "custom.png"), []byte("custom-png-data"), 0644)
+	_ = os.WriteFile(filepath.Join(logosDir, "custom.png"), []byte("custom-png-data"), 0644)
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /logo/{slug}", Handler(logosDir, fallbackDir))
@@ -116,8 +116,8 @@ func TestHandler_ServesFromLogosDirWithExt(t *testing.T) {
 func TestHandler_LogosDirTakesPrecedence(t *testing.T) {
 	logosDir := t.TempDir()
 	fallbackDir := t.TempDir()
-	os.WriteFile(filepath.Join(logosDir, "grafana.svg"), []byte("custom-grafana"), 0644)
-	os.WriteFile(filepath.Join(fallbackDir, "grafana.svg"), []byte("fallback-grafana"), 0644)
+	_ = os.WriteFile(filepath.Join(logosDir, "grafana.svg"), []byte("custom-grafana"), 0644)
+	_ = os.WriteFile(filepath.Join(fallbackDir, "grafana.svg"), []byte("fallback-grafana"), 0644)
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /logo/{slug}", Handler(logosDir, fallbackDir))
@@ -137,7 +137,7 @@ func TestHandler_LogosDirTakesPrecedence(t *testing.T) {
 func TestHandler_FallbackToDefaultDir(t *testing.T) {
 	logosDir := t.TempDir()
 	fallbackDir := t.TempDir()
-	os.WriteFile(filepath.Join(fallbackDir, "grafana.svg"), []byte("fallback-svg-data"), 0644)
+	_ = os.WriteFile(filepath.Join(fallbackDir, "grafana.svg"), []byte("fallback-svg-data"), 0644)
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /logo/{slug}", Handler(logosDir, fallbackDir))
@@ -160,7 +160,7 @@ func TestHandler_FallbackToDefaultDir(t *testing.T) {
 func TestHandler_FallbackWithExt(t *testing.T) {
 	logosDir := t.TempDir()
 	fallbackDir := t.TempDir()
-	os.WriteFile(filepath.Join(fallbackDir, "grafana.svg"), []byte("fallback-svg-data"), 0644)
+	_ = os.WriteFile(filepath.Join(fallbackDir, "grafana.svg"), []byte("fallback-svg-data"), 0644)
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /logo/{slug}", Handler(logosDir, fallbackDir))
@@ -253,7 +253,7 @@ func TestHandler_DotSlugViaMux(t *testing.T) {
 
 func TestHandler_EmptyFallbackDir(t *testing.T) {
 	logosDir := t.TempDir()
-	os.WriteFile(filepath.Join(logosDir, "custom.png"), []byte("data"), 0644)
+	_ = os.WriteFile(filepath.Join(logosDir, "custom.png"), []byte("data"), 0644)
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /logo/{slug}", Handler(logosDir, ""))
@@ -312,7 +312,7 @@ func TestHandler_DirectoryTraversalBlocked(t *testing.T) {
 func TestHandler_SvgContentType(t *testing.T) {
 	logosDir := t.TempDir()
 	fallbackDir := t.TempDir()
-	os.WriteFile(filepath.Join(fallbackDir, "traefik.svg"), []byte("svg-data"), 0644)
+	_ = os.WriteFile(filepath.Join(fallbackDir, "traefik.svg"), []byte("svg-data"), 0644)
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /logo/{slug}", Handler(logosDir, fallbackDir))
@@ -332,7 +332,7 @@ func TestHandler_SvgContentType(t *testing.T) {
 func TestHandler_PngContentType(t *testing.T) {
 	logosDir := t.TempDir()
 	fallbackDir := t.TempDir()
-	os.WriteFile(filepath.Join(fallbackDir, "adguard.png"), []byte("png-data"), 0644)
+	_ = os.WriteFile(filepath.Join(fallbackDir, "adguard.png"), []byte("png-data"), 0644)
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /logo/{slug}", Handler(logosDir, fallbackDir))
@@ -355,8 +355,8 @@ func TestHandler_PngContentType(t *testing.T) {
 // nor shadow a real logo of the same name.
 func TestFindInDir_NonImageIgnored(t *testing.T) {
 	dir := t.TempDir()
-	os.WriteFile(filepath.Join(dir, "evil.html"), []byte("<script>alert(1)</script>"), 0644)
-	os.WriteFile(filepath.Join(dir, "notes.txt"), []byte("text"), 0644)
+	_ = os.WriteFile(filepath.Join(dir, "evil.html"), []byte("<script>alert(1)</script>"), 0644)
+	_ = os.WriteFile(filepath.Join(dir, "notes.txt"), []byte("text"), 0644)
 
 	for _, slug := range []string{"evil.html", "evil", "notes.txt", "notes"} {
 		if got := findInDir(dir, slug); got != "" {
@@ -365,8 +365,8 @@ func TestFindInDir_NonImageIgnored(t *testing.T) {
 	}
 
 	// A non-image must not shadow a real logo of the same name.
-	os.WriteFile(filepath.Join(dir, "grafana.txt"), []byte("text"), 0644)
-	os.WriteFile(filepath.Join(dir, "grafana.svg"), []byte("svg"), 0644)
+	_ = os.WriteFile(filepath.Join(dir, "grafana.txt"), []byte("text"), 0644)
+	_ = os.WriteFile(filepath.Join(dir, "grafana.svg"), []byte("svg"), 0644)
 	if got := findInDir(dir, "grafana"); got != filepath.Join(dir, "grafana.svg") {
 		t.Errorf("findInDir(grafana) = %q, want grafana.svg (txt must not shadow)", got)
 	}
@@ -376,8 +376,8 @@ func TestFindInDir_NonImageIgnored(t *testing.T) {
 // served, a non-image file 404s even when the slug matches it exactly.
 func TestHandler_ServesOnlyImages(t *testing.T) {
 	dir := t.TempDir()
-	os.WriteFile(filepath.Join(dir, "logo.svg"), []byte("<svg/>"), 0644)
-	os.WriteFile(filepath.Join(dir, "evil.html"), []byte("<script>alert(1)</script>"), 0644)
+	_ = os.WriteFile(filepath.Join(dir, "logo.svg"), []byte("<svg/>"), 0644)
+	_ = os.WriteFile(filepath.Join(dir, "evil.html"), []byte("<script>alert(1)</script>"), 0644)
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /logo/{slug}", Handler(dir, ""))
@@ -409,7 +409,7 @@ func TestHandler_ServesOnlyImages(t *testing.T) {
 // ETag is set (If-None-Match plays no role).
 func TestHandler_CacheValidators(t *testing.T) {
 	dir := t.TempDir()
-	os.WriteFile(filepath.Join(dir, "logo.svg"), []byte("svg-data"), 0644)
+	_ = os.WriteFile(filepath.Join(dir, "logo.svg"), []byte("svg-data"), 0644)
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /logo/{slug}", Handler(dir, ""))
@@ -468,7 +468,7 @@ func TestHandler_CacheValidators(t *testing.T) {
 func TestHandler_LastModifiedTracksMtime(t *testing.T) {
 	dir := t.TempDir()
 	fpath := filepath.Join(dir, "logo.svg")
-	os.WriteFile(fpath, []byte("version-one"), 0644)
+	_ = os.WriteFile(fpath, []byte("version-one"), 0644)
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /logo/{slug}", Handler(dir, ""))
@@ -494,7 +494,7 @@ func TestHandler_LastModifiedTracksMtime(t *testing.T) {
 
 	// New content with a clearly newer mtime (Chtimes, so the test does
 	// not depend on wall-clock timing).
-	os.WriteFile(fpath, []byte("version-two"), 0644)
+	_ = os.WriteFile(fpath, []byte("version-two"), 0644)
 	newer := mtimeOne.Add(2 * time.Hour)
 	if err := os.Chtimes(fpath, newer, newer); err != nil {
 		t.Fatal(err)

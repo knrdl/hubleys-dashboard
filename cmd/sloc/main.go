@@ -30,7 +30,9 @@ func run(root string, w io.Writer) error {
 	if err != nil {
 		return err
 	}
-	fmt.Fprintln(w, total)
+	if _, err := fmt.Fprintln(w, total); err != nil {
+		return err
+	}
 	return nil
 }
 

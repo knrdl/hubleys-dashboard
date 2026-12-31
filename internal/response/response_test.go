@@ -58,7 +58,7 @@ func TestError_StatusText(t *testing.T) {
 			Error(rec, tt.code, "test detail")
 
 			var p Problem
-			json.NewDecoder(rec.Body).Decode(&p)
+			_ = json.NewDecoder(rec.Body).Decode(&p)
 			if p.Title != tt.title {
 				t.Errorf("Title = %q, want %q", p.Title, tt.title)
 			}

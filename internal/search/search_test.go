@@ -123,7 +123,7 @@ func TestHandler_EngineDisabled(t *testing.T) {
 func TestHandler_AdminCanUseAdminEngine(t *testing.T) {
 	mockServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
-		w.Write([]byte(`["test",["test1","test2","test3"]]`))
+		_, _ = w.Write([]byte(`["test",["test1","test2","test3"]]`))
 	}))
 	defer mockServer.Close()
 
@@ -151,7 +151,7 @@ func TestHandler_DuckDuckGoFormat(t *testing.T) {
 			t.Errorf("q param = %q, want hello", r.URL.Query().Get("q"))
 		}
 		w.WriteHeader(http.StatusOK)
-		w.Write([]byte(`["hello",["hello world","hello there","hello kitty"]]`))
+		_, _ = w.Write([]byte(`["hello",["hello world","hello there","hello kitty"]]`))
 	}))
 	defer mockServer.Close()
 
@@ -185,7 +185,7 @@ func TestHandler_DuckDuckGoFormat(t *testing.T) {
 func TestHandler_SuggestionsObjectFormat(t *testing.T) {
 	mockServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
-		w.Write([]byte(`{"suggestions":[{"text":"foo"},{"text":"bar"},"baz"]}`))
+		_, _ = w.Write([]byte(`{"suggestions":[{"text":"foo"},{"text":"bar"},"baz"]}`))
 	}))
 	defer mockServer.Close()
 
@@ -216,7 +216,7 @@ func TestHandler_SuggestionsObjectFormat(t *testing.T) {
 func TestHandler_PhraseFormat(t *testing.T) {
 	mockServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
-		w.Write([]byte(`[{"phrase":"apple"},{"phrase":"application"}]`))
+		_, _ = w.Write([]byte(`[{"phrase":"apple"},{"phrase":"application"}]`))
 	}))
 	defer mockServer.Close()
 
@@ -247,7 +247,7 @@ func TestHandler_PhraseFormat(t *testing.T) {
 func TestHandler_PlainStringArrayFormat(t *testing.T) {
 	mockServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
-		w.Write([]byte(`["foo","bar","baz"]`))
+		_, _ = w.Write([]byte(`["foo","bar","baz"]`))
 	}))
 	defer mockServer.Close()
 
@@ -278,7 +278,7 @@ func TestHandler_PlainStringArrayFormat(t *testing.T) {
 func TestHandler_GoogleStyleFormat(t *testing.T) {
 	mockServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
-		w.Write([]byte(`["test",["test1","test2"],"ignored","ignored"]`))
+		_, _ = w.Write([]byte(`["test",["test1","test2"],"ignored","ignored"]`))
 	}))
 	defer mockServer.Close()
 
@@ -309,7 +309,7 @@ func TestHandler_GoogleStyleFormat(t *testing.T) {
 func TestHandler_ProviderError(t *testing.T) {
 	mockServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusInternalServerError)
-		w.Write([]byte("internal error"))
+		_, _ = w.Write([]byte("internal error"))
 	}))
 	defer mockServer.Close()
 
@@ -332,7 +332,7 @@ func TestHandler_ProviderError(t *testing.T) {
 func TestHandler_UnknownFormat(t *testing.T) {
 	mockServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
-		w.Write([]byte(`{"unknown":"format"}`))
+		_, _ = w.Write([]byte(`{"unknown":"format"}`))
 	}))
 	defer mockServer.Close()
 
@@ -367,7 +367,7 @@ func TestHandler_NoCacheHeaders(t *testing.T) {
 			headerCaptured = true
 		}
 		w.WriteHeader(http.StatusOK)
-		w.Write([]byte(`["test",["a","b"]]`))
+		_, _ = w.Write([]byte(`["test",["a","b"]]`))
 	}))
 	defer mockServer.Close()
 
@@ -393,7 +393,7 @@ func TestHandler_CacheHit(t *testing.T) {
 	mockServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		callCount++
 		w.WriteHeader(http.StatusOK)
-		w.Write([]byte(`["test",["a","b"]]`))
+		_, _ = w.Write([]byte(`["test",["a","b"]]`))
 	}))
 	defer mockServer.Close()
 
@@ -441,7 +441,7 @@ func TestHandler_CacheDifferentQuery(t *testing.T) {
 	mockServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		callCount++
 		w.WriteHeader(http.StatusOK)
-		w.Write([]byte(`["test",["a","b"]]`))
+		_, _ = w.Write([]byte(`["test",["a","b"]]`))
 	}))
 	defer mockServer.Close()
 
@@ -507,7 +507,7 @@ func TestHandler_AutocompleteParameter(t *testing.T) {
 				t.Errorf("param %q = %q, want hello (full query: %s)", wantParam, got, r.URL.RawQuery)
 			}
 			w.WriteHeader(http.StatusOK)
-			w.Write([]byte(`["hello",["hello world"]]`))
+			_, _ = w.Write([]byte(`["hello",["hello world"]]`))
 		}))
 	}
 

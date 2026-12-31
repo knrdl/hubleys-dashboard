@@ -21,7 +21,7 @@ type Problem struct {
 func Error(w http.ResponseWriter, code int, detail string) {
 	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(code)
-	json.NewEncoder(w).Encode(Problem{
+	_ = json.NewEncoder(w).Encode(Problem{
 		Type:   "about:blank",
 		Title:  http.StatusText(code),
 		Status: code,
@@ -33,5 +33,5 @@ func Error(w http.ResponseWriter, code int, detail string) {
 func JSON(w http.ResponseWriter, code int, v any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(code)
-	json.NewEncoder(w).Encode(v)
+	_ = json.NewEncoder(w).Encode(v)
 }

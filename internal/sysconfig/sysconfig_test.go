@@ -43,7 +43,7 @@ sections:
         url: https://example.org
         emoji: "🔥"
 `
-	os.WriteFile(path, []byte(content), 0644)
+	_ = os.WriteFile(path, []byte(content), 0644)
 
 	c, err := Load(path)
 	if err != nil {
@@ -70,7 +70,7 @@ func TestLoad_NonexistentFile(t *testing.T) {
 func TestLoad_InvalidYAML(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "config.yml")
-	os.WriteFile(path, []byte("invalid: yaml: [unclosed"), 0644)
+	_ = os.WriteFile(path, []byte("invalid: yaml: [unclosed"), 0644)
 
 	_, err := Load(path)
 	if err == nil {

@@ -95,7 +95,7 @@ func TestServer_GetFromDisk(t *testing.T) {
 	cfg := *s.defaultConfig
 	cfg.Theme = "light"
 	data, _ := json.Marshal(&cfg)
-	os.WriteFile(filepath.Join(dir, "config", "bob.json"), data, 0644)
+	_ = os.WriteFile(filepath.Join(dir, "config", "bob.json"), data, 0644)
 
 	got := s.Get("bob")
 	if got.Theme != "light" {
@@ -113,12 +113,12 @@ func TestServer_ReloadAll(t *testing.T) {
 	// Copy to avoid mutating the shared default config.
 	cfg := *s.defaultConfig
 	cfg.Theme = "dark"
-	s.Set("alice", &cfg)
+	_ = s.Set("alice", &cfg)
 
 	cfg2 := *s.defaultConfig
 	cfg2.Theme = "light"
 	data, _ := json.Marshal(&cfg2)
-	os.WriteFile(filepath.Join(dir, "config", "alice.json"), data, 0644)
+	_ = os.WriteFile(filepath.Join(dir, "config", "alice.json"), data, 0644)
 
 	got := s.Get("alice")
 	if got.Theme != "dark" {
@@ -173,7 +173,7 @@ func TestNormalize_EmptyBackgrounds(t *testing.T) {
 
 	cfg := *s.defaultConfig
 	cfg.Backgrounds = []BackgroundConfig{}
-	s.Set("alice", &cfg)
+	_ = s.Set("alice", &cfg)
 
 	got := s.Get("alice")
 	if len(got.Backgrounds) != 1 {
@@ -194,7 +194,7 @@ func TestNormalize_MultipleBackgrounds(t *testing.T) {
 		{Background: "static"},
 		{Background: "random"},
 	}
-	s.Set("alice", &cfg)
+	_ = s.Set("alice", &cfg)
 
 	got := s.Get("alice")
 	if len(got.Backgrounds) != 1 {
@@ -208,10 +208,10 @@ func TestNormalize_MultipleBackgrounds(t *testing.T) {
 func TestNormalize_OnLoadFromDisk(t *testing.T) {
 	dir := t.TempDir()
 	configDir := filepath.Join(dir, "config")
-	os.MkdirAll(configDir, 0755)
+	_ = os.MkdirAll(configDir, 0755)
 
 	data := `{"version": 2, "theme": "dark", "backgrounds": []}`
-	os.WriteFile(filepath.Join(configDir, "bob.json"), []byte(data), 0644)
+	_ = os.WriteFile(filepath.Join(configDir, "bob.json"), []byte(data), 0644)
 
 	s, err := NewServer(dir)
 	if err != nil {

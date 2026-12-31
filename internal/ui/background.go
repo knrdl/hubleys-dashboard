@@ -281,7 +281,7 @@ func saveBackgroundSettings(w http.ResponseWriter, r *http.Request, u *user.Info
 	// present, regardless of mode).
 	file, header, err := r.FormFile("bgImg")
 	if err == nil {
-		defer file.Close()
+		defer func() { _ = file.Close() }()
 		if saveBackgroundUpload(w, r, file, header, bg, maxMB, envCfg.UsersDir) {
 			return // error response already written
 		}
@@ -347,7 +347,7 @@ func saveBackgroundUpload(w http.ResponseWriter, r *http.Request, file multipart
 		response.Error(w, http.StatusInternalServerError, "storing background image: "+err.Error())
 		return true
 	}
-	defer out.Close()
+	defer func() { _ = out.Close() }()
 	if _, err := io.Copy(out, file); err != nil {
 		_ = os.Remove(path)
 		response.Error(w, http.StatusInternalServerError, "storing background image: "+err.Error())

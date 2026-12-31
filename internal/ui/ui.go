@@ -161,7 +161,7 @@ func renderStatus(w http.ResponseWriter, r *http.Request, status int, name strin
 		return
 	}
 	w.WriteHeader(status)
-	w.Write([]byte(body))
+	_, _ = w.Write([]byte(body))
 }
 
 // ifNoneMatch reports whether an If-None-Match header matches etag under

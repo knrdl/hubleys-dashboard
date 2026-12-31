@@ -33,7 +33,7 @@ func TestFetchCachedSuccessAndCacheHit(t *testing.T) {
 	calls := 0
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		calls++
-		w.Write([]byte("payload"))
+		_, _ = w.Write([]byte("payload"))
 	}))
 	defer server.Close()
 
@@ -109,7 +109,7 @@ func TestFetchCachedTransportError(t *testing.T) {
 
 func TestFetchCachedDecodeErrorPassthrough(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Write([]byte("payload"))
+		_, _ = w.Write([]byte("payload"))
 	}))
 	defer server.Close()
 
@@ -128,7 +128,7 @@ func TestFetchCachedDecodeErrorPassthrough(t *testing.T) {
 func TestFetchCachedTimeout(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		time.Sleep(300 * time.Millisecond)
-		w.Write([]byte("late"))
+		_, _ = w.Write([]byte("late"))
 	}))
 	defer server.Close()
 

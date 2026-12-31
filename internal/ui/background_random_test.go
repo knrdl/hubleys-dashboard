@@ -302,7 +302,7 @@ func TestBackgroundRandomHandlerUnsplash(t *testing.T) {
 	stub := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		gotQuery = r.URL.Query()
 		w.Header().Set("Content-Type", "application/json")
-		w.Write([]byte(`{"urls":{"full":"https://images.unsplash.com/photo-1"}}`))
+		_, _ = w.Write([]byte(`{"urls":{"full":"https://images.unsplash.com/photo-1"}}`))
 	}))
 	defer stub.Close()
 	oldBase := unsplashAPIBaseURL
@@ -331,7 +331,7 @@ func TestBackgroundRandomHandlerUnsplash(t *testing.T) {
 
 	failStub := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusInternalServerError)
-		w.Write([]byte("upstream-secret-body"))
+		_, _ = w.Write([]byte("upstream-secret-body"))
 	}))
 	defer failStub.Close()
 	unsplashAPIBaseURL = failStub.URL
@@ -361,7 +361,7 @@ func TestBackgroundRandomHandlerUnsplash(t *testing.T) {
 	} {
 		badStub := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Content-Type", "application/json")
-			w.Write([]byte(`{"urls":{"full":` + strconv.Quote(bad) + `}}`))
+			_, _ = w.Write([]byte(`{"urls":{"full":` + strconv.Quote(bad) + `}}`))
 		}))
 		unsplashAPIBaseURL = badStub.URL
 		rec = httptest.NewRecorder()

@@ -117,7 +117,7 @@ func queryUnsplashImageURL(ctx context.Context, envCfg *envconfig.Config, query 
 	if err != nil {
 		return "", fmt.Errorf("fetching unsplash: %w", err)
 	}
-	defer res.Body.Close()
+	defer func() { _ = res.Body.Close() }()
 	if res.StatusCode != http.StatusOK {
 		return "", fmt.Errorf("unsplash returned status %d", res.StatusCode)
 	}

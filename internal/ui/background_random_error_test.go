@@ -62,7 +62,7 @@ func TestQueryUnsplashImageURLErrors(t *testing.T) {
 	})
 	t.Run("invalid JSON", func(t *testing.T) {
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			w.Write([]byte("not json"))
+			_, _ = w.Write([]byte("not json"))
 		}))
 		t.Cleanup(srv.Close)
 		stubUnsplash(t, srv)
@@ -80,7 +80,7 @@ func TestQueryUnsplashImageURLErrors(t *testing.T) {
 	for name, body := range bodies {
 		t.Run(name, func(t *testing.T) {
 			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				w.Write([]byte(body))
+				_, _ = w.Write([]byte(body))
 			}))
 			t.Cleanup(srv.Close)
 			stubUnsplash(t, srv)

@@ -669,7 +669,7 @@ func TestDashboardLayoutPosition(t *testing.T) {
 	wrapper := strings.Index(html, "tiles-wrapper")
 	up := strings.Index(html, "scroll-up-section")
 	section := strings.Index(html, `class="section section-center"`)
-	if !(down < wrapper && wrapper < up && up < section) {
+	if down >= wrapper || wrapper >= up || up >= section {
 		t.Errorf("position=split: wrong element order (down=%d wrapper=%d up=%d section=%d)", down, wrapper, up, section)
 	}
 }

@@ -13,8 +13,8 @@ func TestHandler_AllHealthy(t *testing.T) {
 	dir := t.TempDir()
 	logosDir := filepath.Join(dir, "logos")
 	usersDir := filepath.Join(dir, "users")
-	os.MkdirAll(logosDir, 0755)
-	os.MkdirAll(usersDir, 0755)
+	_ = os.MkdirAll(logosDir, 0755)
+	_ = os.MkdirAll(usersDir, 0755)
 
 	h := Handler(logosDir, usersDir)
 	req := httptest.NewRequest(http.MethodGet, "/healthcheck", nil)
@@ -38,7 +38,7 @@ func TestHandler_AllHealthy(t *testing.T) {
 func TestHandler_LogosDirMissing(t *testing.T) {
 	dir := t.TempDir()
 	usersDir := filepath.Join(dir, "users")
-	os.MkdirAll(usersDir, 0755)
+	_ = os.MkdirAll(usersDir, 0755)
 
 	h := Handler(filepath.Join(dir, "nonexistent"), usersDir)
 	req := httptest.NewRequest(http.MethodGet, "/healthcheck", nil)
@@ -55,10 +55,10 @@ func TestHandler_LogosDirMissing(t *testing.T) {
 func TestHandler_LogosPathIsFile(t *testing.T) {
 	dir := t.TempDir()
 	usersDir := filepath.Join(dir, "users")
-	os.MkdirAll(usersDir, 0755)
+	_ = os.MkdirAll(usersDir, 0755)
 
 	logosFile := filepath.Join(dir, "logos")
-	os.WriteFile(logosFile, []byte("not a dir"), 0644)
+	_ = os.WriteFile(logosFile, []byte("not a dir"), 0644)
 
 	h := Handler(logosFile, usersDir)
 	req := httptest.NewRequest(http.MethodGet, "/healthcheck", nil)
@@ -75,7 +75,7 @@ func TestHandler_LogosPathIsFile(t *testing.T) {
 func TestHandler_UsersDirMissing(t *testing.T) {
 	dir := t.TempDir()
 	logosDir := filepath.Join(dir, "logos")
-	os.MkdirAll(logosDir, 0755)
+	_ = os.MkdirAll(logosDir, 0755)
 
 	h := Handler(logosDir, filepath.Join(dir, "nonexistent"))
 	req := httptest.NewRequest(http.MethodGet, "/healthcheck", nil)
@@ -93,11 +93,11 @@ func TestHandler_UsersDirNotWritable(t *testing.T) {
 	dir := t.TempDir()
 	logosDir := filepath.Join(dir, "logos")
 	usersDir := filepath.Join(dir, "users")
-	os.MkdirAll(logosDir, 0755)
-	os.MkdirAll(usersDir, 0755)
+	_ = os.MkdirAll(logosDir, 0755)
+	_ = os.MkdirAll(usersDir, 0755)
 
-	os.Chmod(usersDir, 0555)
-	t.Cleanup(func() { os.Chmod(usersDir, 0755) })
+	_ = os.Chmod(usersDir, 0555)
+	t.Cleanup(func() { _ = os.Chmod(usersDir, 0755) })
 
 	h := Handler(logosDir, usersDir)
 	req := httptest.NewRequest(http.MethodGet, "/healthcheck", nil)
@@ -119,7 +119,7 @@ func TestIsDir(t *testing.T) {
 	}
 
 	file := filepath.Join(dir, "file.txt")
-	os.WriteFile(file, []byte("x"), 0644)
+	_ = os.WriteFile(file, []byte("x"), 0644)
 	if isDir(file) {
 		t.Error("isDir(existing file) = true, want false")
 	}
@@ -137,8 +137,8 @@ func TestCanWrite(t *testing.T) {
 	}
 
 	roDir := filepath.Join(dir, "readonly")
-	os.MkdirAll(roDir, 0555)
-	t.Cleanup(func() { os.Chmod(roDir, 0755) })
+	_ = os.MkdirAll(roDir, 0555)
+	t.Cleanup(func() { _ = os.Chmod(roDir, 0755) })
 	if canWrite(roDir) {
 		t.Error("canWrite(read-only dir) = true, want false")
 	}
