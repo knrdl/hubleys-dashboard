@@ -103,6 +103,10 @@ func main() {
 		fmt.Fprintf(os.Stderr, "bundle-js: no .js sources in %s\n", jsSourceDir)
 		os.Exit(1)
 	}
+	if err := os.MkdirAll(jsOutDir, 0755); err != nil {
+		fmt.Fprintf(os.Stderr, "bundle-js: cannot create %s: %v\n", jsOutDir, err)
+		os.Exit(1)
+	}
 
 	originalTotal, minifiedTotal := 0, 0
 	produced := make(map[string]bool, len(names))

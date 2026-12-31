@@ -68,6 +68,9 @@ func main() {
 	if err != nil {
 		fatalf("cannot read %s: %v", sourceDir, err)
 	}
+	if err := os.MkdirAll(outDir, 0755); err != nil {
+		fatalf("cannot create %s: %v", outDir, err)
+	}
 
 	// A source may feed several groups on purpose (clock-shared.css feeds
 	// all three clock page bundles), but never twice within one group.
