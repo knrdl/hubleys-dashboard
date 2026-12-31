@@ -282,7 +282,7 @@ func saveBackgroundSettings(w http.ResponseWriter, r *http.Request, u *user.Info
 	file, header, err := r.FormFile("bgImg")
 	if err == nil {
 		defer func() { _ = file.Close() }()
-		if saveBackgroundUpload(w, r, file, header, bg, maxMB, envCfg.UsersDir) {
+		if !saveBackgroundUpload(w, r, file, header, bg, maxMB, envCfg.UsersDir) {
 			return // error response already written
 		}
 	} else if !errors.Is(err, http.ErrMissingFile) {
@@ -298,26 +298,26 @@ func saveBackgroundSettings(w http.ResponseWriter, r *http.Request, u *user.Info
 }
 
 // saveBackgroundUpload validates and stores one uploaded background image,
-// updating bg.StaticImage.UploadURL. Returns true when an error response
+// updating bg.StaticImage.UploadURL. Returns false when an error response
 // was written (caller must abort the save).
 func saveBackgroundUpload(w http.ResponseWriter, r *http.Request, file multipart.File, header *multipart.FileHeader, bg *userconfig.BackgroundConfig, maxMB uint, usersDir string) bool {
 	if maxMB == 0 {
 		response.Error(w, http.StatusBadRequest, "background image uploads are disabled")
-		return true
+		return false
 	}
 	if header.Size == 0 {
 		response.Error(w, http.StatusBadRequest, "uploaded background image is invalid")
-		return true
+		return false
 	}
 	if header.Size > int64(maxMB)<<20 {
 		response.Error(w, http.StatusRequestEntityTooLarge, "background image must be "+strconv.Itoa(int(maxMB))+"MB or smaller")
-		return true
+		return false
 	}
 	ext := strings.ToLower(filepath.Ext(header.Filename))
 	mime, err := sniffImageMime(file)
 	if err != nil || mime == "" {
 		response.Error(w, http.StatusBadRequest, "uploaded background image must be a valid PNG, JPEG, GIF, WebP, or AVIF file")
-		return true
+		return false
 	}
 	allowed := false
 	for _, e := range imageMimeExtensions[mime] {
@@ -328,7 +328,7 @@ func saveBackgroundUpload(w http.ResponseWriter, r *http.Request, file multipart
 	}
 	if !allowed {
 		response.Error(w, http.StatusBadRequest, "uploaded background image must be a valid PNG, JPEG, GIF, WebP, or AVIF file")
-		return true
+		return false
 	}
 
 	// Write-then-delete (security finding): the new file is written first
@@ -340,24 +340,32 @@ func saveBackgroundUpload(w http.ResponseWriter, r *http.Request, file multipart
 	path := backgroundImgPath(usersDir, newID)
 	if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
 		response.Error(w, http.StatusInternalServerError, "storing background image: "+err.Error())
-		return true
+		return false
 	}
 	out, err := os.Create(path)
 	if err != nil {
 		response.Error(w, http.StatusInternalServerError, "storing background image: "+err.Error())
-		return true
+		return false
 	}
-	defer func() { _ = out.Close() }()
 	if _, err := io.Copy(out, file); err != nil {
+		_ = out.Close()
 		_ = os.Remove(path)
 		response.Error(w, http.StatusInternalServerError, "storing background image: "+err.Error())
-		return true
+		return false
+	}
+	// Close is checked explicitly (not deferred): on a written file it can
+	// still report a delayed write error (e.g. flush failure), and an
+	// unchecked error here could persist a truncated image.
+	if err := out.Close(); err != nil {
+		_ = os.Remove(path)
+		response.Error(w, http.StatusInternalServerError, "storing background image: "+err.Error())
+		return false
 	}
 	if old := bg.StaticImage.UploadURL; old != "" {
 		_ = os.Remove(backgroundImgPath(usersDir, old))
 	}
 	bg.StaticImage.UploadURL = newID
-	return false
+	return true
 }
 
 // uploadCacheControl is the Cache-Control header for uploaded background
