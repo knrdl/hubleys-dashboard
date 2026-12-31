@@ -1,0 +1,43 @@
+{{/* Calendar widget fragment (/calendar/widget.html) and entry list, ported
+     from the old app's routes/calendar/Widget.svelte + CalendarList.svelte.
+     The widget root is the <a id="calendar-widget"> — the client swaps it via
+     outerHTML after fetching this fragment (same pattern as the weather
+     widget). Dates are emitted raw as data-* attributes; js/calendar.js
+     formats them client-side via the browser's ICU, reading the translated
+     labels (yesterday/today/tomorrow, from/to, relevant today) from the
+     list's data attributes (AGENTS.md, Translations). */}}
+
+{{define "calendar-widget"}}
+<a href="{{.RelBase}}calendar" class="calendar-widget group{{if .Compact}} calendar-widget-compact{{end}}" id="calendar-widget">
+    {{- if .Errors}}
+    <div class="calendar-error">{{icon "triangle-exclamation"}}<span>{{.T "calendar.msg.missing-calendars"}}</span></div>
+    {{- end}}
+    {{- if .Entries}}
+    {{template "calendar-list" .}}
+    {{- else if not .Errors}}
+    <div class="calendar-empty">{{icon "calendar-check"}}<span>{{.T "calendar.msg.no-events"}}</span></div>
+    {{- end}}
+</a>
+{{end}}
+
+{{define "calendar-list"}}
+<ol class="calendar-list{{if .Compact}} calendar-list-compact{{end}}"
+    data-yesterday="{{.T "calendar.yesterday"}}" data-today="{{.T "calendar.today"}}" data-tomorrow="{{.T "calendar.tomorrow"}}"
+    data-from="{{.T "calendar.from"}}" data-to="{{.T "calendar.to"}}" data-relevant-today="{{.T "calendar.relevant-today"}}">
+    {{- range .Entries}}{{template "calendar-entry" ($.EntryCtx .)}}{{end}}
+</ol>
+{{end}}
+
+{{define "calendar-entry"}}
+<li class="calendar-entry">
+    <div class="calendar-dot" data-calendar-dot></div>
+    <time class="calendar-time" datetime="{{if .DTStart}}{{.DTStart}}{{else}}{{.DTEnd}}{{end}}" data-dtstart="{{.DTStart}}" data-dtend="{{.DTEnd}}"></time>
+    <span class="calendar-summary">{{if .Summary}}{{.Summary}}{{else}}{{.Description}}{{end}}</span>
+    {{- if and (not .Compact) .Location}}
+    <span class="calendar-location">{{icon "location-dot"}}{{.Location}}</span>
+    {{- end}}
+    {{- if and (not .Compact) .Summary .Description}}
+    <p class="calendar-description">{{.Description}}</p>
+    {{- end}}
+</li>
+{{end}}

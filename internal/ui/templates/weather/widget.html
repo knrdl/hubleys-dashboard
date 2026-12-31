@@ -1,0 +1,9 @@
+{{define "weather-widget"}}
+<a href="{{.RelBase}}weather" class="header-link weather-widget" id="weather-widget" title="{{.Temp}}° ({{.T "weather.feelslike"}} {{.FeelsLikeTemp}}°)&#13;{{.T "weather.wind"}}: {{.WindSpeed}} {{if eq .Units "metric"}}km/h{{else}}mph{{end}}">
+    <img src="{{.WeatherIconURL}}" alt="{{.WeatherText}}" class="weather-icon">
+    <span class="weather-info">
+        <span class="weather-temp">{{.Temp}}°{{if eq .Units "metric"}}C{{else}}F{{end}}{{if ne .Temp .FeelsLikeTemp}}<span class="weather-feels-like"><span class="weather-bracket">[</span>{{.FeelsLikeTemp}}°<span class="weather-bracket">]</span></span>{{end}}</span>
+        <span class="weather-text">{{.WeatherText}}</span>
+    </span>
+</a>
+{{end}}

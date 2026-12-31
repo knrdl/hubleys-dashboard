@@ -1,0 +1,13 @@
+{{/* 404 page, rendered by NotFoundHandler for every unmatched path (the
+     mux catch-all "/" route) with the standard page shell. RelBase comes
+     from the request path depth (relBaseFor in error.go) — 404s happen at
+     any depth. See AGENTS.md, Routing/404. */}}
+
+{{define "error-page"}}{{template "head-open" .}}<title>{{.T "common.not-found"}}</title><link rel="stylesheet" href="{{.RelBase}}static/css/error.min.css">{{template "head-close" .}}{{template "page-body-open" .}}{{template "error-content" .}}{{template "page-foot" .}}{{end}}
+
+{{define "error-content"}}
+<main class="error-page">
+    {{icon "triangle-exclamation"}}
+    <h1>{{.T "common.not-found"}}</h1>
+</main>
+{{end}}

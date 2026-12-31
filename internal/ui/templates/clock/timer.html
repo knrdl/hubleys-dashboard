@@ -1,0 +1,48 @@
+{{/* Timer page (/timer) — ported from the old app's
+     src/routes/clock/timer/+page.svelte (ClockFace countdown mode).
+     The alarm is a repeating 880Hz WebAudio beep instead of the old app's
+     data-URI audio, which the CSP (default-src 'self') would block. */}}
+
+{{define "timer"}}{{template "head-open" .}}<title>{{.T "clock.timer"}}</title><link rel="stylesheet" href="{{.RelBase}}static/css/timer.min.css">{{template "head-close" .}}{{template "page-body-open" .}}{{template "timer-content" .}}{{template "page-foot" .}}{{end}}
+
+{{define "timer-content"}}
+<main class="clock-panel">
+    {{template "clock-tabs" .}}
+    <div class="clock-timer" id="timer-root">
+        <div id="timer-blink">
+            <svg viewBox="0 0 100 100" width="300" height="300" class="clockface">
+                <g transform="translate(50 50)">
+                    <circle cx="0" cy="0" r="42" class="clockface-base"/>
+                    <circle id="timer-progress" cx="0" cy="0" r="42" class="clockface-progress" hidden transform="rotate(-90)"/>
+                    <text id="timer-time" text-anchor="middle" dominant-baseline="middle" font-size="10" class="clockface-text">00:00.0</text>
+                </g>
+            </svg>
+        </div>
+        <div id="timer-setup" class="clock-timer-setup">
+            <div class="clock-numinput">
+                <button type="button" class="clock-numinput-btn" data-input="timer-hh" data-delta="1">{{icon "chevron-up"}}</button>
+                <input type="number" id="timer-hh" class="clock-numinput-input" min="0" max="59" placeholder="0" value="0">
+                <button type="button" class="clock-numinput-btn" data-input="timer-hh" data-delta="-1">{{icon "chevron-down"}}</button>
+            </div>
+            <div class="clock-numinput-sep">:</div>
+            <div class="clock-numinput">
+                <button type="button" class="clock-numinput-btn" data-input="timer-mm" data-delta="1" data-overflow="timer-hh">{{icon "chevron-up"}}</button>
+                <input type="number" id="timer-mm" class="clock-numinput-input" min="0" max="59" placeholder="0" value="0">
+                <button type="button" class="clock-numinput-btn" data-input="timer-mm" data-delta="-1">{{icon "chevron-down"}}</button>
+            </div>
+            <div class="clock-numinput-sep">:</div>
+            <div class="clock-numinput">
+                <button type="button" class="clock-numinput-btn" data-input="timer-ss" data-delta="1" data-overflow="timer-mm">{{icon "chevron-up"}}</button>
+                <input type="number" id="timer-ss" class="clock-numinput-input" min="0" max="59" placeholder="0" value="0">
+                <button type="button" class="clock-numinput-btn" data-input="timer-ss" data-delta="-1">{{icon "chevron-down"}}</button>
+            </div>
+            <button type="button" id="timer-start" class="clock-timer-start" disabled>{{icon "play"}}</button>
+        </div>
+        <div id="timer-controls" class="clock-timer-controls" hidden>
+            <button type="button" id="timer-pause" class="clock-timer-ctrl clock-timer-ctrl-pause"><span id="timer-pause-icon-pause">{{icon "pause"}}</span><span id="timer-pause-icon-play" hidden>{{icon "play"}}</span></button>
+            <button type="button" id="timer-stop" class="clock-timer-ctrl clock-timer-ctrl-stop">{{icon "stop"}}</button>
+        </div>
+    </div>
+</main>
+<script src="static/js/timer.min.js"></script>
+{{end}}

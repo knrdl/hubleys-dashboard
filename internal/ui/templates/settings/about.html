@@ -1,0 +1,28 @@
+{{/* About settings page (/settings/about): version + build date, the
+     Font Awesome attribution (keep it when touching this page — see
+     AGENTS.md), plus a link to the project repository. Shared defines
+     (settings-nav) live in shared.html. */}}
+
+{{define "settings-about"}}{{template "settings-head" .}}{{template "settings-about-content" .}}{{template "page-foot" .}}{{end}}
+
+{{define "settings-about-content"}}
+<main class="settings-panel settings">
+    {{template "settings-nav" .}}
+    <div class="settings-about-title-row">
+        <h2 class="settings-about-title"><a href="https://github.com/knrdl/hubleys-dashboard" target="_blank" rel="noopener noreferrer" class="settings-about-repo">{{icon "github"}}<span>hubleys</span></a></h2>
+    </div>
+    <dl class="settings-about-list">
+        <div class="settings-about-row">
+            <dt>{{.T "settings.about.version"}}</dt>
+            <dd>{{.Version}}</dd>
+        </div>
+        <div class="settings-about-row">
+            <dt>{{.T "settings.about.build-date"}}</dt>
+            <dd>{{.BuildDate}}</dd>
+        </div>
+    </dl>
+    <p class="settings-about-attribution">
+        <a href="https://fontawesome.com" target="_blank" rel="noopener noreferrer">{{icon "arrow-up-right-from-square"}}<span>{{.T "settings.about.icons-attribution"}}</span></a>
+    </p>
+</main>
+{{end}}

@@ -1,0 +1,21 @@
+{{/* Calendar page (/calendar), ported from the old app's
+     routes/calendar/+page.svelte. The list markup is shared with the
+     dashboard widget (templates/calendar/widget.html); js/calendar.js formats
+     the raw data-* dates client-side. */}}
+{{define "calendar"}}{{template "head-open" .}}<title>{{.T "common.calendar"}}</title><link rel="stylesheet" href="{{.RelBase}}static/css/calendar.min.css">{{template "head-close" .}}{{template "page-body-open" .}}{{template "calendar-content" .}}{{template "page-foot" .}}{{end}}
+
+{{define "calendar-content"}}
+<main class="calendar-page" id="calendar-root">
+    <div class="calendar-card">
+        {{- if and .Events .Events.Errors}}
+        <div class="calendar-error">{{icon "triangle-exclamation"}}<span>{{.T "calendar.msg.missing-calendars"}}</span></div>
+        {{- end}}
+        {{- if and .Events .Events.Entries}}
+        {{template "calendar-list" .Events}}
+        {{- else}}
+        <div class="calendar-empty">{{icon "calendar-check"}}<span>{{.T "calendar.msg.no-events"}}</span></div>
+        {{- end}}
+    </div>
+</main>
+<script src="static/js/calendar.min.js"></script>
+{{end}}

@@ -1,0 +1,76 @@
+/* === Layout: header, navigation === */
+
+/* Height of the sticky header bar; pages with their own sticky elements
+   (weather charts, table head) offset by this to pin below the header. */
+:root {
+    --header-h: 1.75rem;
+}
+
+/* Header (matches Header.svelte) */
+/* flex w-screen items-start justify-between overflow-hidden */
+
+.header {
+    display: flex;
+    width: 100vw;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.5rem;
+    overflow: hidden;
+    /* Pin the three header widgets (weather, home/settings, clock) to the
+       top while scrolling. No backdrop: the pills float over the page
+       like in the old app, content scrolls visibly between them. */
+    position: sticky;
+    top: 0;
+    z-index: 50;
+}
+
+.header-left,
+.header-right {
+    flex: 1;
+    display: flex;
+}
+
+.header-right {
+    justify-content: flex-end;
+}
+
+.header-center {
+    display: flex;
+    justify-content: center;
+}
+
+/* Header links: bg-slate-900/80 text-slate-100 select-none */
+/* hover:scale-105 hover:bg-slate-900 hover:text-blue-400 */
+
+.header-link {
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    gap: 0.25rem; /* gap-1 */
+    background-color: rgba(15, 23, 42, 0.8); /* bg-slate-900/80 */
+    color: var(--color-slate-100); /* text-slate-100 */
+    padding: 0.25rem 0.5rem; /* px-2 py-1 */
+    border-radius: 0 0 0.375rem 0.375rem; /* rounded-b-md */
+    text-decoration: none;
+    user-select: none; /* select-none */
+    transition: transform 150ms cubic-bezier(0.4, 0, 0.2, 1), background-color 150ms cubic-bezier(0.4, 0, 0.2, 1), color 150ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.header-link:hover {
+    transform: scale(1.05); /* hover:scale-105 */
+    background-color: var(--color-slate-900); /* hover:bg-slate-900 */
+    color: var(--color-blue-400); /* hover:text-blue-400 */
+}
+
+/* Border radius matches old app Header.svelte:
+ * left child: rounded-br-md (bottom-right only)
+ * center child: rounded-b-md (both bottom corners)
+ * right child: rounded-bl-md (bottom-left only) */
+
+.header-left .header-link {
+    border-radius: 0 0 0.375rem 0; /* rounded-br-md */
+}
+
+.header-right .header-link {
+    border-radius: 0 0 0 0.375rem; /* rounded-bl-md */
+}

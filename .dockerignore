@@ -1,5 +1,10 @@
-.idea
-.svelte-kit
-node_modules
-dev
-data
+.git
+.gitignore
+.dockerignore
+Dockerfile
+*.md
+docs/
+dev/
+.env
+*.test
+coverage.out

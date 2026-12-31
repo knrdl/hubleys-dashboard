@@ -1,0 +1,61 @@
+/* === Header widgets: weather, clock (visible on every page) === */
+
+/* Weather widget (matches weather/Widget.svelte) */
+/* Outer: flex, icon + info block with ml-2 */
+
+.weather-widget {
+    gap: 0.5rem; /* ml-2 equivalent for flex gap */
+}
+
+.weather-icon {
+    width: 2rem;
+    height: 2rem;
+}
+
+.weather-info {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+}
+
+.weather-temp {
+    display: flex;
+    align-items: center;
+    font-weight: 500;
+}
+
+/* Feels-like temperature: shown inline in brackets when different from temp */
+/* Old app: ml-1 text-neutral-400 group-hover:text-red-300, font-thin brackets */
+
+.weather-feels-like {
+    margin-left: 0.25rem; /* ml-1 */
+    color: var(--color-neutral-400); /* text-neutral-400 */
+    font-weight: 400;
+}
+
+.weather-widget:hover .weather-feels-like {
+    color: var(--color-red-300); /* group-hover:text-red-300 */
+}
+
+.weather-bracket {
+    font-weight: 100; /* font-thin */
+}
+
+.weather-text {
+    display: flex;
+    align-items: center;
+    font-size: 0.75rem; /* text-xs */
+    line-height: 1rem;
+    color: var(--color-slate-300);
+}
+
+.weather-loading {
+    font-size: 1.5rem;
+    line-height: 2rem;
+}
+
+/* Clock widget (matches clock/Widget.svelte) */
+
+#clock-display {
+    font-variant-caps: petite-caps;
+}

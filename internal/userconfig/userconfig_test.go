@@ -1,0 +1,710 @@
+package userconfig
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func TestNewServer(t *testing.T) {
+	dir := t.TempDir()
+	_, err := NewServer(dir)
+	if err != nil {
+		t.Fatalf("NewServer failed: %v", err)
+	}
+
+	configDir := filepath.Join(dir, "config")
+	if info, err := os.Stat(configDir); err != nil || !info.IsDir() {
+		t.Error("config directory should exist")
+	}
+
+	defaultPath := filepath.Join(dir, "default-config.json")
+	if _, err := os.Stat(defaultPath); err != nil {
+		t.Error("default-config.json should exist")
+	}
+}
+
+func TestServer_GetDefault(t *testing.T) {
+	dir := t.TempDir()
+	s, err := NewServer(dir)
+	if err != nil {
+		t.Fatalf("NewServer failed: %v", err)
+	}
+
+	cfg := s.Get("nonexistent-user")
+	if cfg == nil {
+		t.Fatal("Get returned nil")
+	}
+	if cfg.Theme != "system" {
+		t.Errorf("Theme = %q, want %q", cfg.Theme, "system")
+	}
+	// The default config comes from embedded default.json — its version
+	// must match CurrentVersion (drift guard between the JSON and the
+	// constant normalize stamps onto user configs).
+	if cfg.Version != CurrentVersion {
+		t.Errorf("Version = %d, want %d", cfg.Version, CurrentVersion)
+	}
+}
+
+func TestServer_SetAndGet(t *testing.T) {
+	dir := t.TempDir()
+	s, err := NewServer(dir)
+	if err != nil {
+		t.Fatalf("NewServer failed: %v", err)
+	}
+
+	// Copy to avoid mutating the shared default config.
+	cfg := *s.defaultConfig
+	cfg.Theme = "dark"
+	cfg.Weather.Units = "imperial"
+
+	if err := s.Set("alice", &cfg); err != nil {
+		t.Fatalf("Set failed: %v", err)
+	}
+
+	got := s.Get("alice")
+	if got.Theme != "dark" {
+		t.Errorf("Theme = %q, want %q", got.Theme, "dark")
+	}
+	if got.Weather.Units != "imperial" {
+		t.Errorf("Units = %q, want %q", got.Weather.Units, "imperial")
+	}
+
+	data, err := os.ReadFile(filepath.Join(dir, "config", "alice.json"))
+	if err != nil {
+		t.Fatalf("config file not written: %v", err)
+	}
+	var diskCfg UserConfig
+	if err := json.Unmarshal(data, &diskCfg); err != nil {
+		t.Fatalf("failed to parse written config: %v", err)
+	}
+	if diskCfg.Theme != "dark" {
+		t.Errorf("disk Theme = %q, want %q", diskCfg.Theme, "dark")
+	}
+}
+
+func TestServer_GetFromDisk(t *testing.T) {
+	dir := t.TempDir()
+	s, err := NewServer(dir)
+	if err != nil {
+		t.Fatalf("NewServer failed: %v", err)
+	}
+
+	cfg := *s.defaultConfig
+	cfg.Theme = "light"
+	data, _ := json.Marshal(&cfg)
+	os.WriteFile(filepath.Join(dir, "config", "bob.json"), data, 0644)
+
+	got := s.Get("bob")
+	if got.Theme != "light" {
+		t.Errorf("Theme = %q, want %q", got.Theme, "light")
+	}
+}
+
+func TestServer_ReloadAll(t *testing.T) {
+	dir := t.TempDir()
+	s, err := NewServer(dir)
+	if err != nil {
+		t.Fatalf("NewServer failed: %v", err)
+	}
+
+	// Copy to avoid mutating the shared default config.
+	cfg := *s.defaultConfig
+	cfg.Theme = "dark"
+	s.Set("alice", &cfg)
+
+	cfg2 := *s.defaultConfig
+	cfg2.Theme = "light"
+	data, _ := json.Marshal(&cfg2)
+	os.WriteFile(filepath.Join(dir, "config", "alice.json"), data, 0644)
+
+	got := s.Get("alice")
+	if got.Theme != "dark" {
+		t.Errorf("cached Theme = %q, want %q", got.Theme, "dark")
+	}
+
+	s.ReloadAll()
+	got = s.Get("alice")
+	if got.Theme != "light" {
+		t.Errorf("after reload Theme = %q, want %q", got.Theme, "light")
+	}
+}
+
+func TestServer_ConcurrentAccess(t *testing.T) {
+	dir := t.TempDir()
+	s, err := NewServer(dir)
+	if err != nil {
+		t.Fatalf("NewServer failed: %v", err)
+	}
+
+	done := make(chan bool)
+	for i := 0; i < 10; i++ {
+		go func(id int) {
+			userID := string(rune('a' + id))
+			for j := 0; j < 50; j++ {
+				_ = s.Get(userID)
+			}
+			done <- true
+		}(i)
+	}
+	for i := 0; i < 5; i++ {
+		go func(id int) {
+			userID := string(rune('a' + id))
+			cfg := *s.defaultConfig
+			for j := 0; j < 20; j++ {
+				_ = s.Set(userID, &cfg)
+			}
+			done <- true
+		}(i)
+	}
+	for i := 0; i < 15; i++ {
+		<-done
+	}
+}
+
+func TestNormalize_EmptyBackgrounds(t *testing.T) {
+	dir := t.TempDir()
+	s, err := NewServer(dir)
+	if err != nil {
+		t.Fatalf("NewServer failed: %v", err)
+	}
+
+	cfg := *s.defaultConfig
+	cfg.Backgrounds = []BackgroundConfig{}
+	s.Set("alice", &cfg)
+
+	got := s.Get("alice")
+	if len(got.Backgrounds) != 1 {
+		t.Errorf("Backgrounds count = %d, want 1", len(got.Backgrounds))
+	}
+}
+
+func TestNormalize_MultipleBackgrounds(t *testing.T) {
+	dir := t.TempDir()
+	s, err := NewServer(dir)
+	if err != nil {
+		t.Fatalf("NewServer failed: %v", err)
+	}
+
+	cfg := *s.defaultConfig
+	cfg.Backgrounds = []BackgroundConfig{
+		{Background: "triangles"},
+		{Background: "static"},
+		{Background: "random"},
+	}
+	s.Set("alice", &cfg)
+
+	got := s.Get("alice")
+	if len(got.Backgrounds) != 1 {
+		t.Errorf("Backgrounds count = %d, want 1", len(got.Backgrounds))
+	}
+	if got.Backgrounds[0].Background != "triangles" {
+		t.Errorf("Background = %q, want %q (first entry preserved)", got.Backgrounds[0].Background, "triangles")
+	}
+}
+
+func TestNormalize_OnLoadFromDisk(t *testing.T) {
+	dir := t.TempDir()
+	configDir := filepath.Join(dir, "config")
+	os.MkdirAll(configDir, 0755)
+
+	data := `{"version": 2, "theme": "dark", "backgrounds": []}`
+	os.WriteFile(filepath.Join(configDir, "bob.json"), []byte(data), 0644)
+
+	s, err := NewServer(dir)
+	if err != nil {
+		t.Fatalf("NewServer failed: %v", err)
+	}
+
+	got := s.Get("bob")
+	if len(got.Backgrounds) != 1 {
+		t.Errorf("Backgrounds count = %d, want 1 after load normalization", len(got.Backgrounds))
+	}
+}
+
+func TestLoadDefault(t *testing.T) {
+	cfg, err := loadDefault()
+	if err != nil {
+		t.Fatalf("loadDefault failed: %v", err)
+	}
+	if cfg.Version != 2 {
+		t.Errorf("Version = %d, want 2", cfg.Version)
+	}
+	if cfg.Theme != "system" {
+		t.Errorf("Theme = %q, want %q", cfg.Theme, "system")
+	}
+	if len(cfg.Backgrounds) != 1 {
+		t.Errorf("Backgrounds count = %d, want 1", len(cfg.Backgrounds))
+	}
+	if cfg.Backgrounds[0].Background != "triangles" {
+		t.Errorf("Background = %q, want %q", cfg.Backgrounds[0].Background, "triangles")
+	}
+}
+
+func TestEscapeUserID(t *testing.T) {
+	tests := []struct {
+		in   string
+		want string
+	}{
+		{"", ""},
+		{"defaultuser", "defaultuser"},
+		{"alice", "alice"},
+		{"bob@example.com", "bob%40example.com"},
+		{"../../etc/foo", "..%2F..%2Fetc%2Ffoo"},
+		{`..\..\etc\foo`, "..%5C..%5Cetc%5Cfoo"},
+		{"/etc/passwd", "%2Fetc%2Fpasswd"},
+		{"..", ".."},
+		{"a b", "a%20b"},
+		{"%", "%25"},
+		{"a?b=c&d", "a%3Fb%3Dc%26d"},
+		{"ü", "%C3%BC"},
+		{"user:name", "user%3Aname"},
+		{"a+b$c", "a%2Bb%24c"},
+		{"x=y&z", "x%3Dy%26z"},
+		// Deliberate deviation from the old app's encodeURIComponent
+		// (see AGENTS.md).
+		{"!*'()~-_.", "%21%2A%27%28%29~-_."},
+	}
+	for _, tt := range tests {
+		if got := escapeUserID(tt.in); got != tt.want {
+			t.Errorf("escapeUserID(%q) = %q, want %q", tt.in, got, tt.want)
+		}
+	}
+}
+
+// TestServer_UserIDCannotEscapeConfigDir verifies the path-traversal fix:
+// userids come from the Remote-User request header, so a crafted value
+// must not be able to read or write files outside usersDir/config. The
+// userid is escaped (url.PathEscape + @ : & = + $) before it becomes a
+// filename, so it cannot contain path separators.
+func TestServer_UserIDCannotEscapeConfigDir(t *testing.T) {
+	dir := t.TempDir()
+	s, err := NewServer(dir)
+	if err != nil {
+		t.Fatalf("NewServer failed: %v", err)
+	}
+
+	// Sentinel outside usersDir, at the exact spot a raw (unencoded)
+	// path build would resolve "../../etc/foo" to: parent(dir)/etc/foo.json.
+	// Theme "light" is distinct from the default "system".
+	sentinel := filepath.Join(filepath.Dir(dir), "etc", "foo.json")
+	if err := os.MkdirAll(filepath.Dir(sentinel), 0755); err != nil {
+		t.Fatal(err)
+	}
+	sentinelCfg := *s.defaultConfig
+	sentinelCfg.Theme = "light"
+	data, err := json.Marshal(&sentinelCfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(sentinel, data, 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	// Arbitrary read: without encoding, Get("../../etc/foo") loads the
+	// sentinel from outside usersDir.
+	if got := s.Get("../../etc/foo"); got.Theme == "light" {
+		t.Error("Get(../../etc/foo) read the sentinel file outside usersDir")
+	}
+
+	userids := []string{
+		"../../etc/foo",
+		"/etc/foo",
+		`..\..\etc\foo`,
+		"sub/dir/user",
+		"..",
+		".",
+		"bob@example.com",
+	}
+	for _, userid := range userids {
+		cfg := *s.defaultConfig
+		cfg.Theme = "dark"
+		if err := s.Set(userid, &cfg); err != nil {
+			t.Errorf("Set(%q) failed: %v", userid, err)
+			continue
+		}
+
+		encoded := filepath.Join(dir, "config", escapeUserID(userid)+".json")
+		if _, err := os.Stat(encoded); err != nil {
+			t.Errorf("Set(%q): expected config file %q not written: %v", userid, encoded, err)
+		}
+
+		// Round-trip through disk uses the same encoding.
+		s.ReloadAll()
+		if got := s.Get(userid); got.Theme != "dark" {
+			t.Errorf("Get(%q) after reload: Theme = %q, want dark", userid, got.Theme)
+		}
+	}
+
+	// Arbitrary write: the sentinel must be untouched — a raw path build
+	// would have overwritten it via Set("../../etc/foo").
+	raw, err := os.ReadFile(sentinel)
+	if err != nil {
+		t.Fatalf("sentinel unreadable: %v", err)
+	}
+	var after UserConfig
+	if err := json.Unmarshal(raw, &after); err != nil {
+		t.Fatalf("sentinel parse: %v", err)
+	}
+	if after.Theme != "light" {
+		t.Errorf("sentinel outside usersDir was overwritten (Theme = %q, want light)", after.Theme)
+	}
+
+	// Containment: nothing may have been written outside usersDir. The
+	// parent of dir is this test's private temp root, so any file there
+	// but not under dir is traversal evidence (the sentinel excepted —
+	// we created it above).
+	outside := []string{}
+	root := filepath.Dir(dir)
+	err = filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() {
+			return nil
+		}
+		if path != sentinel && path != dir && !strings.HasPrefix(path, dir+string(os.PathSeparator)) {
+			outside = append(outside, path)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("walk: %v", err)
+	}
+	for _, p := range outside {
+		t.Errorf("file written outside usersDir: %q", p)
+	}
+}
+
+func TestBackgroundAccessor(t *testing.T) {
+	// Nil receiver and empty slice must be safe — templates guard with
+	// {{with .Settings.Background}} and existing tests render pages with
+	// hand-built empty configs.
+	var nilCfg *UserConfig
+	if bg := nilCfg.Background(); bg != nil {
+		t.Errorf("nil receiver: Background() = %v, want nil", bg)
+	}
+	if bg := (&UserConfig{}).Background(); bg != nil {
+		t.Errorf("empty config: Background() = %v, want nil", bg)
+	}
+
+	cfg := &UserConfig{Backgrounds: []BackgroundConfig{{Dots: true}, {Dots: false}}}
+	bg := cfg.Background()
+	if bg == nil {
+		t.Fatal("Background() = nil, want first entry")
+	}
+	if !bg.Dots {
+		t.Error("Background() did not return the first entry")
+	}
+}
+
+func TestBlurMode(t *testing.T) {
+	cases := []struct {
+		name string
+		in   any
+		want string
+	}{
+		{"false", false, ""},
+		{"dark", "dark", "dark"},
+		{"light", "light", "light"},
+		{"unexpected string", "bogus", ""},
+		{"nil", nil, ""},
+		{"true", true, ""},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			bg := &BackgroundConfig{Blur: tc.in}
+			if got := bg.BlurMode(); got != tc.want {
+				t.Errorf("BlurMode() = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestParticlesName(t *testing.T) {
+	cases := []struct {
+		name string
+		in   any
+		want string
+	}{
+		{"false", false, ""},
+		{"snow", "snow", "snow"},
+		{"triangles", "triangles", "triangles"},
+		{"unexpected string", "bogus", ""},
+		{"empty string", "", ""},
+		{"nil", nil, ""},
+		{"true", true, ""},
+		{"number", 42, ""},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			bg := &BackgroundConfig{Particles: tc.in}
+			if got := bg.ParticlesName(); got != tc.want {
+				t.Errorf("ParticlesName() = %q, want %q", got, tc.want)
+			}
+		})
+	}
+	var nilBg *BackgroundConfig
+	if got := nilBg.ParticlesName(); got != "" {
+		t.Errorf("nil receiver ParticlesName() = %q, want %q", got, "")
+	}
+	// Every name in the canonical list validates.
+	for _, name := range ParticlesNames {
+		bg := &BackgroundConfig{Particles: name}
+		if got := bg.ParticlesName(); got != name {
+			t.Errorf("ParticlesName() = %q, want %q", got, name)
+		}
+	}
+}
+
+// TestIsConfigured covers the weather location completeness check: zip
+// mode needs both zip and country, lonlat needs both coordinates, and
+// any other mode is unconfigured.
+func TestIsConfigured(t *testing.T) {
+	strptr := func(s string) *string { return &s }
+	floatptr := func(f float64) *float64 { return &f }
+
+	tests := []struct {
+		name string
+		cfg  WeatherConfig
+		want bool
+	}{
+		{"zip complete", WeatherConfig{Mode: "zip", ZipCode: strptr("10115"), CountryCode: strptr("de")}, true},
+		{"zip missing country", WeatherConfig{Mode: "zip", ZipCode: strptr("10115")}, false},
+		{"zip empty country", WeatherConfig{Mode: "zip", ZipCode: strptr("10115"), CountryCode: strptr("")}, false},
+		{"zip missing zip", WeatherConfig{Mode: "zip", CountryCode: strptr("de")}, false},
+		{"lonlat complete", WeatherConfig{Mode: "lonlat", Lon: floatptr(13.4), Lat: floatptr(52.5)}, true},
+		{"lonlat zero coords", WeatherConfig{Mode: "lonlat", Lon: floatptr(0), Lat: floatptr(0)}, true},
+		{"lonlat missing lat", WeatherConfig{Mode: "lonlat", Lon: floatptr(13.4)}, false},
+		{"bogus mode", WeatherConfig{Mode: "bogus", ZipCode: strptr("10115"), CountryCode: strptr("de")}, false},
+		{"empty", WeatherConfig{}, false},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := tc.cfg.IsConfigured(); got != tc.want {
+				t.Errorf("IsConfigured() = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
+// TestVersionCheck guards the schema version semantics: mismatching files
+// are refused (default config served, never silently overwritten) and Set
+// stamps CurrentVersion onto everything it saves.
+// Mutation-verified: removing the load-time check fails this test.
+func TestVersionCheck(t *testing.T) {
+	writeConfig := func(t *testing.T, dir, user, data string) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Join(dir, "config"), 0755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "config", user+".json"), []byte(data), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	t.Run("matching version loads", func(t *testing.T) {
+		dir := t.TempDir()
+		writeConfig(t, dir, "bob", `{"version": 2, "theme": "dark", "backgrounds": []}`)
+		s, err := NewServer(dir)
+		if err != nil {
+			t.Fatalf("NewServer failed: %v", err)
+		}
+		got := s.Get("bob")
+		if got.Theme != "dark" {
+			t.Errorf("Theme = %q, want %q (file data must load)", got.Theme, "dark")
+		}
+		if got.Version != CurrentVersion {
+			t.Errorf("Version = %d, want %d", got.Version, CurrentVersion)
+		}
+	})
+
+	for _, tc := range []struct{ name, data string }{
+		{"older version", `{"version": 1, "theme": "dark", "backgrounds": []}`},
+		{"newer version", `{"version": 99, "theme": "dark", "backgrounds": []}`},
+		{"missing version", `{"theme": "dark", "backgrounds": []}`},
+	} {
+		t.Run(tc.name+" refused", func(t *testing.T) {
+			dir := t.TempDir()
+			writeConfig(t, dir, "bob", tc.data)
+			s, err := NewServer(dir)
+			if err != nil {
+				t.Fatalf("NewServer failed: %v", err)
+			}
+			got := s.Get("bob")
+			if got.Theme == "dark" {
+				t.Errorf("mismatching file was loaded (Theme = %q); want default config", got.Theme)
+			}
+			if got != s.defaultConfig {
+				t.Error("mismatching file did not fall back to the default config")
+			}
+		})
+	}
+
+	t.Run("Set stamps current version", func(t *testing.T) {
+		dir := t.TempDir()
+		s, err := NewServer(dir)
+		if err != nil {
+			t.Fatalf("NewServer failed: %v", err)
+		}
+		cfg := *s.defaultConfig
+		cfg.Version = 0
+		if err := s.Set("alice", &cfg); err != nil {
+			t.Fatalf("Set: %v", err)
+		}
+		if got := s.Get("alice"); got.Version != CurrentVersion {
+			t.Errorf("Version after Set = %d, want %d", got.Version, CurrentVersion)
+		}
+		data, err := os.ReadFile(filepath.Join(dir, "config", "alice.json"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var onDisk UserConfig
+		if err := json.Unmarshal(data, &onDisk); err != nil {
+			t.Fatal(err)
+		}
+		if onDisk.Version != CurrentVersion {
+			t.Errorf("on-disk Version = %d, want %d", onDisk.Version, CurrentVersion)
+		}
+	})
+}
+
+// TestGet_DoesNotCacheMisses guards the no-cache-on-miss decision: gets for
+// users without a saved config must not insert cache entries — header-derived
+// userids could otherwise grow the map without bound. Successfully loaded
+// configs are still cached.
+// Mutation-verified: restoring the unconditional cache insert fails this
+// test.
+func TestGet_DoesNotCacheMisses(t *testing.T) {
+	dir := t.TempDir()
+	s, err := NewServer(dir)
+	if err != nil {
+		t.Fatalf("NewServer failed: %v", err)
+	}
+
+	// Distinct unknown userids (the header-derived-userid attack shape):
+	// none may leave a cache entry.
+	for _, id := range []string{"ghost1", "ghost2", "ghost3", "alice\" OR \"1\"=\"1"} {
+		if got := s.Get(id); got != s.defaultConfig {
+			t.Errorf("Get(%q) did not return the default config", id)
+		}
+	}
+	if n := len(s.cache); n != 0 {
+		t.Errorf("cache has %d entries after misses, want 0 (misses must not be cached)", n)
+	}
+
+	// A user with a saved config IS cached.
+	cfg := *s.defaultConfig
+	cfg.Theme = "dark"
+	if err := s.Set("real", &cfg); err != nil {
+		t.Fatalf("Set: %v", err)
+	}
+	s2, err := NewServer(dir) // fresh server, empty cache
+	if err != nil {
+		t.Fatalf("NewServer failed: %v", err)
+	}
+	if got := s2.Get("real"); got.Theme != "dark" {
+		t.Errorf("Get(real) Theme = %q, want dark", got.Theme)
+	}
+	if n := len(s2.cache); n != 1 {
+		t.Errorf("cache has %d entries after loading a saved config, want 1", n)
+	}
+
+	// A version-mismatched file also falls back uncached (it returns the
+	// default config, which must not be cached either).
+	writeCfg := `{"version": 1, "theme": "dark", "backgrounds": []}`
+	if err := os.WriteFile(filepath.Join(dir, "config", "stale.json"), []byte(writeCfg), 0644); err != nil {
+		t.Fatal(err)
+	}
+	s3, err := NewServer(dir)
+	if err != nil {
+		t.Fatalf("NewServer failed: %v", err)
+	}
+	s3.Get("stale")
+	if n := len(s3.cache); n != 0 {
+		t.Errorf("cache has %d entries after a version-mismatch fallback, want 0", n)
+	}
+}
+
+// TestBlurModeOf guards the canonical blur mapping: it lives exactly once,
+// in BlurModeOf; the BlurMode method and ui's blurString both delegate to it.
+func TestBlurModeOf(t *testing.T) {
+	cases := []struct {
+		in   any
+		want string
+	}{
+		{false, ""},
+		{"dark", "dark"},
+		{"light", "light"},
+		{"bogus", ""},
+		{nil, ""},
+		{true, ""},
+		{42, ""},
+	}
+	for _, tc := range cases {
+		if got := BlurModeOf(tc.in); got != tc.want {
+			t.Errorf("BlurModeOf(%v) = %q, want %q", tc.in, got, tc.want)
+		}
+		// The method must agree with the package-level function.
+		bg := &BackgroundConfig{Blur: tc.in}
+		if got := bg.BlurMode(); got != tc.want {
+			t.Errorf("BlurMode() for %v = %q, want %q (must match BlurModeOf)", tc.in, got, tc.want)
+		}
+	}
+}
+
+// TestStaticImageURL guards the static background image URL mapping.
+// Mutation-verified: breaking the mapping fails this test.
+func TestStaticImageURL(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		bg   *BackgroundConfig
+		want string
+	}{
+		{"upload", &BackgroundConfig{Background: "static", StaticImage: StaticImageConfig{Source: "upload", UploadURL: "abc.png"}}, "/background/abc.png"},
+		{"web", &BackgroundConfig{Background: "static", StaticImage: StaticImageConfig{Source: "web", WebURL: "https://example.com/bg.jpg"}}, "https://example.com/bg.jpg"},
+		{"upload without id", &BackgroundConfig{Background: "static", StaticImage: StaticImageConfig{Source: "upload"}}, ""},
+		{"web without url", &BackgroundConfig{Background: "static", StaticImage: StaticImageConfig{Source: "web"}}, ""},
+		{"random mode", &BackgroundConfig{Background: "random", StaticImage: StaticImageConfig{Source: "upload", UploadURL: "abc.png"}}, ""},
+		{"triangles mode", &BackgroundConfig{Background: "triangles"}, ""},
+		{"unknown source", &BackgroundConfig{Background: "static", StaticImage: StaticImageConfig{Source: "crafted"}}, ""},
+		{"nil", nil, ""},
+	} {
+		if got := tc.bg.StaticImageURL(); got != tc.want {
+			t.Errorf("%s: StaticImageURL() = %q, want %q", tc.name, got, tc.want)
+		}
+	}
+}
+
+func TestDefaultBackground_Fallback(t *testing.T) {
+	// Default config without backgrounds → hardcoded fallback.
+	s := &Server{defaultConfig: &UserConfig{}}
+	bg := s.defaultBackground()
+	if bg.Background != "triangles" || bg.Blur != "dark" || !bg.Dots || bg.Particles != false {
+		t.Errorf("defaultBackground() = %+v, want triangles/dark/dots fallback", bg)
+	}
+	if bg.StaticImage.Source != "upload" || bg.RandomImage.Provider != "unsplash" {
+		t.Errorf("defaultBackground() sources = %+v, want upload/unsplash", bg)
+	}
+}
+
+func TestWriteFile_Error(t *testing.T) {
+	s := &Server{}
+	err := s.writeFile(filepath.Join(t.TempDir(), "missing", "cfg.json"), &UserConfig{})
+	if err == nil {
+		t.Fatal("expected error for unwritable path, got nil")
+	}
+}
+
+func TestNewServer_ConfigDirFails(t *testing.T) {
+	// usersDir is a regular file → creating usersDir/config fails.
+	f := filepath.Join(t.TempDir(), "afile")
+	if err := os.WriteFile(f, []byte("x"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := NewServer(f); err == nil {
+		t.Fatal("expected error when usersDir is a file, got nil")
+	}
+}

@@ -1,0 +1,90 @@
+{{/* Weather settings page (/settings/weather), ported from the old app's
+     src/routes/settings/weather/+page.svelte. Shared defines
+     (settings-nav, settings-message) live in shared.html. */}}
+
+{{define "settings-weather"}}{{template "settings-head" .}}{{template "settings-weather-content" .}}{{template "page-foot" .}}{{end}}
+
+{{/* The mode toggle is a radio segmented control; CSS :has() shows only
+     the active mode's section (browsers without :has() see both — the
+     server reads only the checked mode's fields). The geolocation detect
+     button is injected by settings-weather.js when the browser supports
+     it; without JS the manual lon/lat inputs remain usable. The
+     geolocation error banner (#weather-detect-error) starts hidden via
+     the hidden attribute and is shown by settings-weather.js on failure —
+     the [hidden] { display: none !important } rule in css/base.css makes
+     the attribute win over .settings-message's display: flex. When no
+     API key is configured the port shows only the error — the form
+     cannot work without a key. */}}
+{{define "settings-weather-content"}}
+<main class="settings-panel settings">
+    {{template "settings-nav" .}}
+    {{if .Message}}{{template "settings-message" .Message}}{{end}}
+    {{if not .WeatherProviderConfigured}}
+    <div class="settings-message settings-message-error" role="alert">
+        {{icon "circle-xmark"}}<span>{{.T "settings.weather.not-configured"}}</span>
+    </div>
+    {{else}}
+    <form method="POST" action="./{{.ActiveTab}}" class="settings-form">
+        <div class="settings-mode">
+            <input type="radio" class="settings-hidden" name="mode" value="zip" id="weather-mode-zip"{{if eq .WeatherMode "zip"}} checked{{end}}>
+            <label for="weather-mode-zip">{{.T "settings.weather.from-zip-code"}}</label>
+            <input type="radio" class="settings-hidden" name="mode" value="lonlat" id="weather-mode-lonlat"{{if eq .WeatherMode "lonlat"}} checked{{end}}>
+            <label for="weather-mode-lonlat">{{.T "settings.weather.from-geolocation"}}</label>
+        </div>
+
+        <div class="settings-weather-zip">
+            <label class="settings-field">
+                <span class="settings-label">{{.T "settings.weather.zip-code"}}</span>
+                <input type="text" name="zip_code" value="{{.WeatherZip}}" class="settings-input">
+            </label>
+            <label class="settings-field">
+                <span class="settings-label">{{.T "settings.weather.country-code"}}</span>
+                <input type="text" name="country_code" value="{{.WeatherCountry}}" class="settings-input">
+            </label>
+        </div>
+
+        <div class="settings-weather-lonlat">
+            <div class="settings-field">
+                <span class="settings-label">{{.T "settings.weather.from-geolocation"}}</span>
+                <div class="settings-lonlat-inputs">
+                    <label class="settings-lonlat-field">{{.T "settings.weather.longitude"}}
+                        <input type="number" step="any" name="lon" id="weather-lon" value="{{.WeatherLon}}" class="settings-input">
+                    </label>
+                    <label class="settings-lonlat-field">{{.T "settings.weather.latitude"}}
+                        <input type="number" step="any" name="lat" id="weather-lat" value="{{.WeatherLat}}" class="settings-input">
+                    </label>
+                </div>
+                <div id="weather-detect" data-label="{{.T "settings.weather.detect-geolocation"}}"></div>
+                <p id="weather-detect-error" class="settings-message settings-message-error" role="alert" hidden></p>
+            </div>
+            {{if .WeatherHasLonLat}}
+            <p class="settings-current-lang">{{.T "settings.weather.geolocation-lonlat"}}
+                <span class="settings-lang-badge">{{.WeatherLon}}, {{.WeatherLat}}</span>
+            </p>
+            <a href="https://www.openstreetmap.org/?mlat={{.WeatherLat}}&mlon={{.WeatherLon}}&zoom=13" target="_blank" rel="noopener noreferrer" class="settings-button">{{icon "map-location"}}<span>{{.T "settings.weather.geolocation-map"}}</span></a>
+            {{else}}
+            <p class="settings-current-lang">{{.T "settings.weather.geolocation-not-configured"}}</p>
+            {{end}}
+        </div>
+
+        <div class="settings-units">
+            <label class="settings-unit">
+                <input type="radio" name="units" value="metric"{{if eq .WeatherUnits "metric"}} checked{{end}}>
+                <span class="settings-unit-symbol">°C</span>
+                <span class="settings-unit-name">{{.T "weather.metric"}}</span>
+            </label>
+            <label class="settings-unit">
+                <input type="radio" name="units" value="imperial"{{if eq .WeatherUnits "imperial"}} checked{{end}}>
+                <span class="settings-unit-symbol">°F</span>
+                <span class="settings-unit-name">{{.T "weather.imperial"}}</span>
+            </label>
+        </div>
+
+        <div class="settings-actions">
+            <button type="submit" class="settings-save">{{icon "floppy-disk"}}<span>{{.T "common.save"}}</span></button>
+        </div>
+    </form>
+    {{end}}
+</main>
+<script src="{{.RelBase}}static/js/settings-weather.min.js"></script>
+{{end}}

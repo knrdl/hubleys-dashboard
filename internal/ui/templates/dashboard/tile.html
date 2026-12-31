@@ -1,0 +1,106 @@
+{{/* Dashboard tile templates (old app: src/routes/Tile.svelte +
+   src/routes/TileFolder.svelte). Kept in a separate file from dashboard.html
+   because they are recursive and sizable; parsed together with all other
+   templates by the recursive walk in ui.go. */}}
+
+{{/* One tile: plain link, or a menu tile — a button
+   with a plus badge when it has no URL, or a link plus an ellipsis trigger
+   when it has both URL and menu — wrapped with its popup dialog. Recursive:
+   popup sub-tiles render through this same template, so nested menus open
+   nested popups. The plus badge sits inside the button, so clicking it
+   opens the menu like any other tile click. Dot is a tileContext (ui.go):
+   tile fields and .T translations both promote from the embedded types,
+   because {{template}} rebinds $ to the pipeline value and the root data
+   is otherwise unreachable here. */}}
+{{define "tile"}}
+{{- if and .URL .Menu}}
+    <div class="tile-wrap">
+        <a href="{{.URL.Value}}"
+           class="tile"
+           {{if .URL.Target}}target="{{.URL.Target}}"{{else}}target="_blank"{{end}}
+           rel="noopener noreferrer">
+            {{- template "tile-body" .}}
+        </a>
+        <button type="button" class="tile-menu-more"
+                title="{{.T "dashboard.menu"}}"
+                aria-label="{{.T "dashboard.menu"}}"
+                aria-haspopup="dialog">{{icon "ellipsis-vertical"}}</button>
+        {{- template "tile-popup" .}}
+    </div>
+{{- else if .URL}}
+    <a href="{{.URL.Value}}"
+       class="tile"
+       {{if .URL.Target}}target="{{.URL.Target}}"{{else}}target="_blank"{{end}}
+       rel="noopener noreferrer">
+        {{- template "tile-body" .}}
+    </a>
+{{- else if .Menu}}
+    <div class="tile-wrap">
+        <button type="button" class="tile tile-menu" aria-haspopup="dialog">
+            <span class="tile-menu-plus" title="{{.T "dashboard.show-more"}}">{{icon "plus"}}</span>
+            {{- template "tile-body" .}}
+        </button>
+        {{- template "tile-popup" .}}
+    </div>
+{{- end}}
+{{end}}
+
+{{/* Tile icon + title/subtitle. Icon chain,
+   in the old app's order: own logo, own emoji, circle-question for tiles
+   with a URL, a grid of the first four sub-tile icons for menu tiles whose
+   sub-tiles have icons (expand icon per icon-less cell), folder-open for
+   the remaining menu tiles. Title and subtitle show unless only_icon — or
+   when the tile has neither logo nor emoji. */}}
+{{define "tile-body"}}
+    <div class="tile-icon">
+        {{- if .Logo}}
+        <img src="{{.LogoURL}}" alt="">
+        {{- else if .Emoji}}
+        <span>{{.Emoji}}</span>
+        {{- else if .URL}}
+        {{icon "circle-question"}}
+        {{- else if .Menu.HasIconTiles}}
+        {{$menu := .Menu}}
+        <div class="tile-icon-grid{{if gt (len $menu.Tiles) 1}} tile-icon-grid-cols{{end}}{{if gt (len $menu.Tiles) 2}} tile-icon-grid-rows{{end}}">
+            {{- range $index, $menuTile := $menu.Tiles}}
+                {{- if lt $index 4}}
+            <div class="tile-icon-grid-cell{{if $menu.GridCellWide $index}} tile-icon-grid-cell-wide{{end}}">
+                <div class="tile-icon-grid-icon">
+                    {{- if $menuTile.Logo}}
+                    <img src="{{$menuTile.LogoURL}}" alt="">
+                    {{- else if $menuTile.Emoji}}
+                    <span>{{$menuTile.Emoji}}</span>
+                    {{- else}}
+                    {{icon "expand"}}
+                    {{- end}}
+                </div>
+            </div>
+                {{- end}}
+            {{- end}}
+        </div>
+        {{- else}}
+        {{icon "folder-open"}}
+        {{- end}}
+    </div>
+    {{if or (not .OnlyIcon) (and (not .Logo) (not .Emoji))}}
+        {{if .Title}}<h3 class="tile-title">{{.Title}}</h3>{{end}}
+        {{if .Subtitle}}<h4 class="tile-subtitle">{{.Subtitle}}</h4>{{end}}
+    {{end}}
+{{end}}
+
+{{/* Menu popup: <dialog>, hidden by default (no
+   open attribute), opened with showModal() and positioned at the click point
+   by dashboard.js. The header shows the menu's own title/subtitle. */}}
+{{define "tile-popup"}}
+    <dialog class="tile-popup" aria-label="{{if .Menu.Title}}{{.Menu.Title}}{{else}}{{.Title}}{{end}}">
+        {{if or .Menu.Title .Menu.Subtitle}}
+        <div class="tile-popup-header">
+            {{if .Menu.Title}}<h2 class="tile-popup-title">{{.Menu.Title}}</h2>{{end}}
+            {{if .Menu.Subtitle}}<p class="tile-popup-subtitle">{{.Menu.Subtitle}}</p>{{end}}
+        </div>
+        {{end}}
+        <div class="tile-popup-grid{{if gt (len .Menu.Tiles) 6}} tile-popup-grid-wide{{end}}">
+            {{- range .Menu.Tiles}}{{template "tile" ($.TileCtx .)}}{{end}}
+        </div>
+    </dialog>
+{{end}}

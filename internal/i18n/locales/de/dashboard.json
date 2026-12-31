@@ -1,0 +1,11 @@
+{
+  "search": {
+    "placeholder": "Suchen"
+  },
+  "menu": "Menü",
+  "show-more": "Weiteres",
+  "logo": "Logo",
+  "no-sections": "Keine Abschnitte konfiguriert. Füge Kacheln in config.yml hinzu.",
+  "scroll-down": "Nach unten scrollen",
+  "scroll-up": "Nach oben scrollen"
+}

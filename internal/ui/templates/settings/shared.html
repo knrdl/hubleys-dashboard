@@ -1,0 +1,34 @@
+{{/* Settings pages (/settings/{page}) — shared defines: the tab
+     navigation (settings-nav) and the save result banner
+     (settings-message). One file per tab lives next to this one
+     (background.html, system.html, weather.html, admin.html,
+     dashboard.html, about.html), each defining its "settings-<key>" page
+     shell and "settings-<key>-content" body. See AGENTS.md, Settings
+     pages. */}}
+
+{{/* Shared head composition for all settings tab pages: head-open, the
+     page <title> (all tabs share the settings title), head-close and the
+     page body opening — so each tab's page define stays a one-liner. */}}
+{{define "settings-head"}}{{template "head-open" .}}<title>{{.T "common.settings"}}</title><link rel="stylesheet" href="{{.RelBase}}static/css/settings.min.css">{{template "head-close" .}}{{template "page-body-open" .}}{{end}}
+
+{{/* Tab navigation. The trailing script (settings.js) records the opened
+     tab in localStorage so the /settings interstitial can redirect back
+     to it — it loads on every settings page because all of them include
+     this define (see AGENTS.md, Settings pages). */}}
+{{define "settings-nav"}}
+<nav>
+<ul class="settings-tabs">
+    {{range .Tabs}}
+    <li><a href="./{{.Key}}" class="settings-tab"{{if eq .Key $.ActiveTab}} aria-current="page"{{end}}>{{icon .Icon}}<span>{{$.T (printf "settings.nav.%s" .Key)}}</span></a></li>
+    {{end}}
+</ul>
+</nav>
+<script src="{{.RelBase}}static/js/settings.min.js"></script>
+{{end}}
+
+{{/* Save result banner (old app: settings/Message.svelte). */}}
+{{define "settings-message"}}
+<div class="settings-message settings-message-{{.Kind}}" role="alert">
+    {{icon .Icon}}<span>{{.Text}}</span>
+</div>
+{{end}}

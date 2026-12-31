@@ -1,0 +1,102 @@
+{{/* Dashboard settings page (/settings/dashboard), ported from the old
+     app's src/routes/settings/dashboard/+page.svelte with
+     TilesVisualizer.svelte + Toggle.svelte. Shared defines
+     (settings-nav, settings-message) live in shared.html. */}}
+
+{{define "settings-dashboard"}}{{template "settings-head" .}}{{template "settings-dashboard-content" .}}{{template "page-foot" .}}{{end}}
+
+{{/* Layout/position radios carry a CSS-only tiles visualizer inside
+     their label; the active highlight follows the checked radio via
+     :has() (no JS, no server-side active class — browsers without :has()
+     simply show no highlight). The feature toggles are pure-CSS checkbox
+     switches (old app Toggle.svelte peer-checked pattern). */}}
+{{define "settings-dashboard-content"}}
+<main class="settings-panel settings">
+    {{template "settings-nav" .}}
+    {{if .Message}}{{template "settings-message" .Message}}{{end}}
+    <form method="POST" action="./{{.ActiveTab}}" class="settings-form">
+        <h3 class="settings-label">{{.T "settings.dashboard.layout"}}</h3>
+        <section class="settings-viz-section">
+            <label class="settings-viz-row">
+                <span class="settings-viz-choice">
+                    <input type="radio" name="layout" value="center"{{if eq .Settings.Tiles.Layout "center"}} checked{{end}}>
+                    {{.T "settings.dashboard.layout-center"}}
+                </span>
+                <span class="tiles-viz tiles-viz-layout">
+                    <span class="tiles-viz-dots tiles-viz-dots-center">{{range $i := 10}}<span class="tiles-viz-dot"></span>{{end}}</span>
+                </span>
+            </label>
+            <label class="settings-viz-row">
+                <span class="settings-viz-choice">
+                    <input type="radio" name="layout" value="wide"{{if eq .Settings.Tiles.Layout "wide"}} checked{{end}}>
+                    {{.T "settings.dashboard.layout-wide"}}
+                </span>
+                <span class="tiles-viz tiles-viz-layout">
+                    <span class="tiles-viz-dots">{{range $i := 10}}<span class="tiles-viz-dot"></span>{{end}}</span>
+                </span>
+            </label>
+        </section>
+
+        <h3 class="settings-label">{{.T "settings.dashboard.position"}}</h3>
+        <section class="settings-viz-section settings-viz-positions">
+            <label class="settings-viz-col">
+                <input type="radio" name="position" value="top"{{if eq .Settings.Tiles.Position "top"}} checked{{end}}>
+                <span class="settings-viz-caption">{{.T "settings.dashboard.position-top"}}</span>
+                <span class="tiles-viz tiles-viz-pos tiles-viz-top">
+                    <span class="tiles-viz-dots tiles-viz-dots-pos">{{range $i := 8}}<span class="tiles-viz-dot"></span>{{end}}</span>
+                </span>
+            </label>
+            <label class="settings-viz-col">
+                <input type="radio" name="position" value="bottom"{{if eq .Settings.Tiles.Position "bottom"}} checked{{end}}>
+                <span class="settings-viz-caption">{{.T "settings.dashboard.position-bottom"}}</span>
+                <span class="tiles-viz tiles-viz-pos tiles-viz-bottom">
+                    <span class="tiles-viz-dots tiles-viz-dots-pos">{{range $i := 8}}<span class="tiles-viz-dot"></span>{{end}}</span>
+                </span>
+            </label>
+            <label class="settings-viz-col">
+                <input type="radio" name="position" value="split"{{if eq .Settings.Tiles.Position "split"}} checked{{end}}>
+                <span class="settings-viz-caption">{{.T "settings.dashboard.position-split"}}</span>
+                <span class="tiles-viz tiles-viz-pos tiles-viz-split">
+                    <span class="tiles-viz-header"></span>
+                    <span class="tiles-viz-divider"></span>
+                    <span class="tiles-viz-dots tiles-viz-dots-pos">{{range $i := 8}}<span class="tiles-viz-dot"></span>{{end}}</span>
+                </span>
+            </label>
+        </section>
+
+        <h3 class="settings-label">{{.T "settings.dashboard.features"}}</h3>
+        <section class="settings-toggles">
+            <label class="settings-toggle">
+                <input type="checkbox" class="settings-hidden" name="calendar-show"{{if .Settings.Calendar.Show}} checked{{end}}>
+                <span class="settings-toggle-track"></span>
+                <span class="settings-toggle-text">{{.T "settings.dashboard.show-calendar"}}</span>
+            </label>
+            <label class="settings-toggle">
+                <input type="checkbox" class="settings-hidden" name="clock-show"{{if .Settings.Clock.Show}} checked{{end}}>
+                <span class="settings-toggle-track"></span>
+                <span class="settings-toggle-text">{{.T "settings.dashboard.show-clock"}}</span>
+            </label>
+            <label class="settings-toggle">
+                <input type="checkbox" class="settings-hidden" name="searchbar-show"{{if .Settings.Searchbar.Show}} checked{{end}}>
+                <span class="settings-toggle-track"></span>
+                <span class="settings-toggle-text">{{.T "settings.dashboard.show-searchbar"}}</span>
+            </label>
+            <label class="settings-toggle">
+                <input type="checkbox" class="settings-hidden" name="weather-show"{{if .Settings.Weather.Show}} checked{{end}}>
+                <span class="settings-toggle-track"></span>
+                <span class="settings-toggle-text">{{.T "settings.dashboard.show-weather"}}</span>
+            </label>
+            <hr class="settings-toggle-sep">
+            <label class="settings-toggle">
+                <input type="checkbox" class="settings-hidden" name="show-settings-text"{{if .Settings.Dashboard.ShowSettingsText}} checked{{end}}>
+                <span class="settings-toggle-track"></span>
+                <span class="settings-toggle-text">{{.T "settings.dashboard.show-settings-text"}}</span>
+            </label>
+        </section>
+
+        <div class="settings-actions">
+            <button type="submit" class="settings-save">{{icon "floppy-disk"}}<span>{{.T "common.save"}}</span></button>
+        </div>
+    </form>
+</main>
+{{end}}

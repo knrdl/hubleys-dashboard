@@ -1,0 +1,190 @@
+/* === Timer page (/timer) === */
+/* Ported from the old app's Tailwind classes (routes/clock/timer).
+   Shared panel/tabs/face-base styles live in clock-shared.css. */
+
+/* Countdown mode (timer): amber progress arc — text-amber-500/50 */
+.clockface-progress {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 5;
+    stroke-linecap: round;
+    color: rgb(245 158 11 / 0.5); /* text-amber-500/50 */
+}
+
+/* Timer setup + controls.
+   Old app: div flex items-center justify-center text-slate-800
+   dark:text-slate-100 */
+.clock-timer-setup,
+.clock-timer-controls {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--color-slate-800);
+}
+
+[data-theme="dark"] .clock-timer-setup,
+[data-theme="dark"] .clock-timer-controls {
+    color: var(--color-slate-100);
+}
+
+/* Number input (old app NumberInput.svelte) */
+.clock-numinput {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+.clock-numinput-btn {
+    display: flex;
+    width: 100%;
+    justify-content: center;
+    border: 1px solid var(--color-gray-300);
+    background: transparent;
+    padding: 0.25rem;
+    cursor: pointer;
+    color: inherit;
+}
+
+.clock-numinput-btn:first-child {
+    border-radius: 0.25rem 0.25rem 0 0; /* rounded-t */
+}
+
+.clock-numinput-btn:last-child {
+    border-radius: 0 0 0.25rem 0.25rem; /* rounded-b */
+}
+
+[data-theme="dark"] .clock-numinput-btn {
+    border-color: var(--color-gray-600);
+}
+
+.clock-numinput-input {
+    width: 2.5rem; /* w-10 */
+    border: 1px solid var(--color-gray-300);
+    background: var(--color-gray-100);
+    text-align: center;
+    font-size: 1.125rem; /* text-lg */
+    color: var(--color-gray-900);
+    padding: 0.25rem 0;
+    -moz-appearance: textfield;
+    appearance: textfield;
+}
+
+.clock-numinput-input::-webkit-outer-spin-button,
+.clock-numinput-input::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+}
+
+[data-theme="dark"] .clock-numinput-input {
+    background: var(--color-gray-700);
+    border-color: var(--color-gray-600);
+    color: var(--color-gray-400);
+}
+
+.clock-numinput-sep {
+    padding: 0 0.5rem; /* px-2 */
+    font-size: 1.125rem;
+    font-weight: 700; /* font-bold */
+}
+
+/* Timer start button.
+   Old app: ml-4 rounded-lg border px-5 py-2.5 enabled:border-emerald-300
+   enabled:hover:bg-emerald-400 disabled:bg-slate-300
+   dark:enabled:border-emerald-500 dark:enabled:hover:bg-emerald-600 */
+.clock-timer-start {
+    display: inline-flex;
+    margin-left: 1rem;
+    border: 1px solid var(--color-gray-200);
+    border-radius: 0.5rem;
+    padding: 0.625rem 1.25rem;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+}
+
+.clock-timer-start:not(:disabled) {
+    border-color: var(--color-emerald-300);
+}
+
+.clock-timer-start:not(:disabled):hover {
+    background: var(--color-emerald-400);
+}
+
+.clock-timer-start:disabled {
+    background: var(--color-slate-300);
+    cursor: not-allowed;
+}
+
+[data-theme="dark"] .clock-timer-start:not(:disabled) {
+    border-color: var(--color-emerald-500);
+}
+
+[data-theme="dark"] .clock-timer-start:not(:disabled):hover {
+    background: var(--color-emerald-600);
+}
+
+/* Timer running controls (pause + stop).
+   Old app: mx-4 rounded-lg border px-5 py-2.5; pause border-amber-300
+   enabled:hover:bg-amber-400 dark:border-amber-500 dark:enabled:hover:bg-amber-600;
+   stop border-red-400 enabled:hover:bg-red-500 dark:border-rose-500
+   dark:enabled:hover:bg-rose-600 */
+.clock-timer-ctrl {
+    display: inline-flex;
+    margin: 0 1rem;
+    border: 1px solid;
+    border-radius: 0.5rem;
+    padding: 0.625rem 1.25rem;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+}
+
+.clock-timer-ctrl-pause {
+    border-color: var(--color-amber-300);
+}
+
+.clock-timer-ctrl-pause:hover {
+    background: var(--color-amber-400);
+}
+
+[data-theme="dark"] .clock-timer-ctrl-pause {
+    border-color: var(--color-amber-500);
+}
+
+[data-theme="dark"] .clock-timer-ctrl-pause:hover {
+    background: var(--color-amber-600);
+}
+
+.clock-timer-ctrl-stop {
+    border-color: var(--color-red-400);
+    border-radius: 0.375rem; /* rounded-md */
+}
+
+.clock-timer-ctrl-stop:hover {
+    background: var(--color-red-500);
+}
+
+[data-theme="dark"] .clock-timer-ctrl-stop {
+    border-color: var(--color-rose-500);
+}
+
+[data-theme="dark"] .clock-timer-ctrl-stop:hover {
+    background: var(--color-rose-600);
+}
+
+/* Alarm blink — old app: animation blink 0.75s step-start infinite */
+.blink {
+    animation: blink 0.75s step-start infinite;
+}
+
+@keyframes blink {
+    0% {
+        opacity: 1;
+    }
+    50% {
+        opacity: 0;
+    }
+    100% {
+        opacity: 1;
+    }
+}

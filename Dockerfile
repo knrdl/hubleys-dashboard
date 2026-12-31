@@ -1,58 +1,48 @@
-FROM node:26.15.1-alpine3.24 AS build
+FROM docker.io/golang:1.27.5-alpine3.25 AS executable_builder
 
-COPY . /app/
-WORKDIR /app
+WORKDIR /usr/src/app
+COPY go.mod go.sum ./
+RUN go mod download
+COPY . .
+ARG VERSION=dev
+RUN go generate ./internal/ui/ && \
+    CGO_ENABLED=0 go build \
+    -ldflags="-s -w -X main.Version=${VERSION} -X main.BuildDate=$(date -Iseconds)" \
+    -o /hubleys ./cmd/hubleys && \
+    CGO_ENABLED=0 go build \
+    -ldflags="-s -w" \
+    -o /hubleys-healthcheck ./cmd/hubleys-healthcheck
 
-ARG PUBLIC_VERSION
-RUN PUBLIC_BUILD_DATE="$(date -Iseconds)" && \
-    export PUBLIC_BUILD_DATE && \
-    npm install && \
-    NODE_ENV=development npm run check && \
-    npm run lint:check && \
-    npm run format:check && \
-    NODE_ENV=production npm run build
-
-
-
-FROM node:26.15.1-alpine3.24 AS deps
-
-COPY package.json package-lock.json .npmrc /app/
-WORKDIR /app
-
-RUN NODE_ENV=production npm install --omit=dev
+# Create data directory for the scratch image
+RUN mkdir -p /data
 
 
+FROM scratch
 
-FROM node:26.15.1-alpine3.24
+# CA certificates for HTTPS calls to external APIs (OpenWeatherMap, Unsplash, Reddit)
+COPY --from=executable_builder /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
 
-RUN apk update --no-cache && \
-    apk add --no-cache curl
-ENV NODE_ENV=production
-ARG NODE_OPTIONS=""
-ENV NODE_OPTIONS="$NODE_OPTIONS --unhandled-rejections=strict"
+# Timezone data for Go's time package
+COPY --from=executable_builder /usr/share/zoneinfo /usr/share/zoneinfo
 
-COPY --from=build --chown=1000:1000 /app/build /app
-COPY --from=deps --chown=0:0 /app/node_modules /app/node_modules
-COPY --chown=0:0 package.json package-lock.json entrypoint.js .npmrc /app/
+# Data directory with correct ownership (UID 1000)
+COPY --from=executable_builder --chown=1000:1000 /data /data
 
-VOLUME /data
-RUN mkdir -p /data && \
-    chown -R 1000:1000 /data
+COPY --from=executable_builder --chmod=0555 --chown=0:0 /hubleys /app/hubleys
+COPY --from=executable_builder --chmod=0555 --chown=0:0 /hubleys-healthcheck /app/hubleys-healthcheck
+COPY --chmod=0444 fallback-logos /app/fallback-logos
 
 USER 1000
 WORKDIR /app
 
+VOLUME /data
 EXPOSE 3000/tcp
 
-# hadolint ignore=DL3025
-HEALTHCHECK --interval=30s --timeout=1s --retries=2 \
-    CMD curl --fail --silent --output /dev/null --header "$HTTP_HEADER_USERID: healthcheck" "http://localhost:3000/healthcheck"
+# Healthcheck uses a separate minimal binary since scratch has no curl
+HEALTHCHECK --interval=30s --timeout=5s --retries=2 \
+    CMD ["/app/hubleys-healthcheck"]
 
-CMD ["node", "/app/entrypoint.js"]
-
-
-
-
+CMD ["/app/hubleys"]
 
 
 
@@ -64,8 +54,9 @@ ENV APP_CONFIG_FILE="/data/config.yml"
 ENV FAVICON_FILE="/data/favicon.png"
 ENV USERS_DIR="/data/users"
 ENV LOGOS_DIR="/data/logos"
+ENV FALLBACK_LOGOS_DIR="/app/fallback-logos"
 ENV WALLPAPER_DIR="/data/wallpaper"
-# max size in MB of user uploaded background images
+# max size in MB of user uploaded background images (0 = uploads disabled)
 ENV BACKGROUND_IMG_MAX_UPLOAD_MB="10"
 
 # userinfo headers set by the reverse proxy
@@ -77,7 +68,7 @@ ENV HTTP_HEADER_GROUPS="Remote-Groups"
 ENV HTTP_HEADER_GROUPS_SEPARATOR=""
 
 # timeout for requests from server to third party apis, in millisecs
-ENV SERVER_REQUEST_FAILFAST_TIMEOUT="750"
+ENV SERVER_REQUEST_FAILFAST_TIMEOUT="333"
 ENV SERVER_REQUEST_MAX_TIMEOUT="15000"
 
 # cache lifetime for requests from server to third party apis, in minutes

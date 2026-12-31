@@ -1,0 +1,121 @@
+/* === Shared clock styles: panel + tab navigation + clock face base === */
+/* Used by all three clock pages (panel + tabs, rendered by the shared
+   tabs.html define — old app: routes/clock/+layout.svelte) and by the
+   stopwatch + timer pages (clock face base — old app: ClockFace.svelte).
+   Ported from the old app's Tailwind classes (routes/clock/*). */
+
+/* Panel card wrapping tabs + page content.
+   Old app: nav z-10 max-w-xl rounded-lg border-b border-gray-200
+   bg-slate-100 p-6 pt-2 shadow-md dark:border-gray-700 dark:bg-gray-800 */
+.clock-panel {
+    z-index: 10;
+    width: 100%;
+    max-width: 36rem; /* max-w-xl */
+    margin: 0 auto;
+    background: var(--color-slate-100);
+    border-bottom: 1px solid var(--color-gray-200);
+    border-radius: 0.5rem;
+    padding: 1.5rem;
+    padding-top: 0.5rem;
+    box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+}
+
+[data-theme="dark"] .clock-panel {
+    background: var(--color-gray-800);
+    border-color: var(--color-gray-700);
+}
+
+/* Tab navigation.
+   Old app: ul flex flex-wrap items-center justify-center text-center
+   text-sm font-medium text-gray-500 dark:text-gray-400 */
+.clock-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    list-style: none;
+    text-align: center;
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: var(--color-gray-500);
+}
+
+.clock-tabs li {
+    margin: 0 0.25rem; /* mx-1 */
+}
+
+/* Old app: a group inline-flex rounded-t-lg border-b-2 border-transparent
+   p-4 hover:border-gray-300 hover:text-gray-600 dark:hover:text-gray-300 */
+.clock-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 1rem;
+    border-bottom: 2px solid transparent;
+    border-radius: 0.5rem 0.5rem 0 0;
+    color: inherit;
+    text-decoration: none;
+}
+
+.clock-tab:hover {
+    border-color: var(--color-gray-300);
+    color: var(--color-gray-600);
+}
+
+.clock-tab .icon {
+    width: 1.25rem; /* size lg w-5 */
+    height: 1.25rem;
+}
+
+/* Old app style block: a[aria-current='page'] border-blue-600 text-blue-600
+   dark:border-blue-500 dark:text-blue-500 */
+.clock-tab[aria-current="page"] {
+    border-color: var(--color-blue-600);
+    color: var(--color-blue-600);
+}
+
+[data-theme="dark"] .clock-tabs {
+    color: var(--color-gray-400);
+}
+
+[data-theme="dark"] .clock-tab:hover {
+    color: var(--color-gray-300);
+}
+
+[data-theme="dark"] .clock-tab[aria-current="page"] {
+    border-color: var(--color-blue-500);
+    color: var(--color-blue-500);
+}
+
+/* Rendering hints for the stopwatch/timer clock faces: geometricPrecision.
+   (The analog clock face keeps the browser default — see clock.css.) */
+.clockface {
+    shape-rendering: geometricPrecision;
+    text-rendering: geometricPrecision;
+}
+
+/* Shared clock face (stopwatch satellite + timer countdown).
+   Old app ClockFace.svelte: svg viewBox 0 0 100 100 width/height 300
+   dark:text-neutral-300; base circle text-gray-500/50 stroke-width 5 */
+.clockface {
+    display: block;
+    margin: 0 auto;
+    color: var(--color-gray-900);
+}
+
+[data-theme="dark"] .clockface {
+    color: var(--color-neutral-300);
+}
+
+.clockface-base {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 5;
+    color: rgb(107 114 128 / 0.5); /* text-gray-500/50 */
+}
+
+.clockface-text {
+    fill: currentColor;
+    font-weight: 300; /* font-light */
+    letter-spacing: 0.05em; /* tracking-wider */
+}

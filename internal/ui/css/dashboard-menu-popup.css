@@ -1,0 +1,170 @@
+/* === Menu tile popup (old app: src/routes/TileFolder.svelte + Tile.svelte) ===
+   <dialog> based: showModal() puts it in the top layer with a ::backdrop
+   overlay, native Escape (cancel event) and focus trapping. Hidden by
+   default (no open attribute). dashboard.js positions it at the click
+   point via CSSOM left/top (old app clamps to the viewport with a 10px
+   pad) — no style attributes, so style-src 'self' stays intact. */
+
+/* Wrapper around a menu tile + its dialog. Carries the tile's margin so
+   the wrapper box matches the tile box exactly (the dashboard flex layout
+   is unchanged) and position:relative anchors the ellipsis trigger. */
+.dashboard .tile-wrap {
+    position: relative;
+    margin: 0.5rem; /* m-2 — moved here from the tile */
+}
+.dashboard .tile-wrap > .tile {
+    margin: 0;
+}
+
+/* Ellipsis trigger for tiles that have both a URL and a menu
+   (old app Tile.svelte: absolute -top-1 -right-1 inline-flex h-8 w-8
+   items-center justify-center rounded-lg text-xs font-bold text-slate-100
+   transition-transform group-hover:scale-110 group-hover:text-white
+   hover:bg-slate-900/80). */
+.dashboard .tile-menu-more {
+    position: absolute;
+    top: -0.25rem; /* -top-1 */
+    right: -0.25rem; /* -right-1 */
+    display: inline-flex;
+    height: 2rem; /* h-8 */
+    width: 2rem; /* w-8 */
+    align-items: center;
+    justify-content: center;
+    border: none;
+    border-radius: 0.5rem; /* rounded-lg */
+    background: transparent;
+    padding: 0;
+    cursor: pointer;
+    font-size: 0.75rem; /* text-xs — the .icon scales with font-size */
+    color: var(--color-slate-100); /* text-slate-100 */
+    transition:
+        transform 150ms cubic-bezier(0.4, 0, 0.2, 1),
+        background-color 150ms cubic-bezier(0.4, 0, 0.2, 1),
+        color 150ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+.dashboard .tile-wrap:hover .tile-menu-more {
+    transform: scale(1.1); /* group-hover:scale-110 */
+    color: var(--color-white); /* group-hover:text-white */
+}
+.dashboard .tile-menu-more:hover {
+    background: rgb(15 23 42 / 0.8); /* hover:bg-slate-900/80 */
+}
+.dashboard .tile-menu-more:focus-visible {
+    outline: 2px solid var(--color-blue-500);
+    outline-offset: 2px;
+}
+
+/* Plus badge for menu tiles WITHOUT a URL (old app Tile.svelte: absolute
+   -top-1 -right-1 inline-flex h-8 w-8 items-center justify-center
+   text-xs font-bold text-slate-400 group-hover:text-slate-200). Rendered
+   inside the tile button, so a click on the badge opens the menu like any
+   other tile click (old app: the badge div sits inside the anchor whose
+   onTileClick opens the folder). Anchors to .tile-wrap (position:relative;
+   its box matches the tile box exactly, and the button's own box is
+   identical once hover transforms make it the containing block). */
+.dashboard .tile-menu-plus {
+    position: absolute;
+    top: -0.25rem; /* -top-1 */
+    right: -0.25rem; /* -right-1 */
+    display: inline-flex;
+    height: 2rem; /* h-8 */
+    width: 2rem; /* w-8 */
+    align-items: center;
+    justify-content: center;
+    font-size: 0.75rem; /* text-xs — the .icon scales with font-size */
+    font-weight: 700; /* font-bold */
+    color: var(--color-slate-400); /* text-slate-400 */
+    transition: color 150ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+.dashboard .tile-wrap:hover .tile-menu-plus {
+    color: var(--color-slate-200); /* group-hover:text-slate-200 */
+}
+
+/* Popup dialog (old app TileFolder.svelte: fixed max-h-screen overflow-auto
+   rounded-lg border border-gray-200 bg-gray-100/75 p-3 shadow-xl
+   dark:border-gray-700 dark:bg-gray-900/95).
+   margin/inset reset so dashboard.js can position it at the click point.
+   The open/close scale+fade replaces the old app's transition:scale
+   (200ms cubicOut); @starting-style animates the first render after
+   showModal(), .tile-popup-closing (set by dashboard.js) animates out. */
+.dashboard .tile-popup {
+    position: fixed;
+    inset: auto;
+    margin: 0;
+    max-height: 100vh; /* max-h-screen */
+    overflow: auto; /* overflow-auto */
+    border: 1px solid var(--color-gray-200); /* border-gray-200 */
+    border-radius: 0.5rem; /* rounded-lg */
+    background: rgb(243 244 246 / 0.75); /* bg-gray-100/75 */
+    padding: 0.75rem; /* p-3 */
+    box-shadow: /* shadow-xl */
+        0 20px 25px -5px rgb(0 0 0 / 0.1),
+        0 8px 10px -6px rgb(0 0 0 / 0.1);
+    color: var(--color-gray-900);
+    opacity: 1;
+    transform: scale(1);
+    transition:
+        opacity 200ms cubic-bezier(0.33, 1, 0.68, 1),
+        transform 200ms cubic-bezier(0.33, 1, 0.68, 1);
+}
+@starting-style {
+    .dashboard .tile-popup {
+        opacity: 0;
+        transform: scale(0);
+    }
+}
+.dashboard .tile-popup-closing {
+    opacity: 0;
+    transform: scale(0);
+}
+
+.dashboard .tile-popup::backdrop {
+    background: rgb(15 23 42 / 0.2);
+}
+[data-theme="dark"] .dashboard .tile-popup {
+    border-color: var(--color-gray-700); /* dark:border-gray-700 */
+    background: rgb(17 24 39 / 0.95); /* dark:bg-gray-900/95 */
+    color: var(--color-gray-100);
+}
+
+/* Popup header (old app: mb-2; h5 text-2xl text-center select-none
+   text-gray-900 dark:text-gray-100; h6 text-lg same colors) */
+.dashboard .tile-popup-header {
+    margin-bottom: 0.5rem; /* mb-2 */
+    text-align: center;
+}
+.dashboard .tile-popup-title {
+    margin: 0;
+    font-size: 1.5rem; /* text-2xl */
+    line-height: 2rem;
+    color: var(--color-gray-900); /* text-gray-900 */
+    user-select: none; /* select-none */
+}
+.dashboard .tile-popup-subtitle {
+    margin: 0.25rem 0 0;
+    font-size: 1.125rem; /* text-lg */
+    line-height: 1.75rem;
+    color: var(--color-gray-900);
+    user-select: none;
+}
+[data-theme="dark"] .dashboard .tile-popup-title,
+[data-theme="dark"] .dashboard .tile-popup-subtitle {
+    color: var(--color-gray-100); /* dark:text-gray-100 */
+}
+
+/* Tiles grid (old app: inline-flex max-w-96 flex-wrap justify-center gap-1,
+   sm:max-w-xl when more than 6 tiles). Sub-tiles keep their own .tile
+   styles and margins, exactly like the old app's TileComponent in the
+   popup. */
+.dashboard .tile-popup-grid {
+    display: flex;
+    max-width: 24rem; /* max-w-96 */
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.25rem; /* gap-1 */
+}
+@media (min-width: 640px) {
+    .dashboard .tile-popup-grid-wide {
+        max-width: 36rem; /* sm:max-w-xl */
+    }
+}

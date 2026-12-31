@@ -1,0 +1,95 @@
+{{/* Weather detail page (/weather). Locale-sensitive values (dates,
+     times, pressure, visibility km, sunrise/sunset, chart day labels) are
+     emitted raw as data attributes and formatted client-side via the
+     browser's ICU (see AGENTS.md, Translations). */}}
+
+{{define "weather"}}{{template "head-open" .}}<title>{{.T "common.weather"}}</title><link rel="stylesheet" href="{{.RelBase}}static/css/weather.min.css">{{template "head-close" .}}{{template "page-body-open" .}}{{template "weather-content" .}}{{template "page-foot" .}}{{end}}
+
+{{define "weather-content"}}
+{{/* Not configured (no API key or no location): message + link to the
+     weather settings tab instead of the forecast (user request — the old
+     app queries unconditionally and 500s). weather.js is not loaded here;
+     it no-ops without #weather-root anyway. */}}
+{{if .NotConfigured}}
+<main class="weather-page">
+    <div class="settings-message settings-message-error" role="alert">
+        {{icon "circle-xmark"}}<span>{{.T "weather.not-configured"}}</span>
+    </div>
+    <p><a href="{{.RelBase}}settings/weather">{{.T "common.settings"}}</a></p>
+</main>
+{{else}}
+<main class="weather-page" id="weather-root">
+    <div class="weather-columns">
+        <div class="weather-charts-col">
+            <div class="weather-charts-sticky">
+                <div class="weather-charts-card">
+                    {{range .Charts}}{{template "weather-chart" .}}{{end}}
+                </div>
+            </div>
+        </div>
+        <div class="weather-table-wrap">
+        <table class="weather-table">
+            <thead class="weather-thead">
+                <tr>
+                    <th colspan="3" scope="col">
+                        <div class="weather-th-main-flex">
+                            <div class="weather-sun">
+                                <div class="weather-sun-row">{{icon "sun"}}{{icon "up-long"}}<time class="weather-time" data-ts="{{.Current.SunriseEpoch}}"></time></div>
+                                <div class="weather-sun-row">{{icon "sun"}}{{icon "down-long"}}<time class="weather-time" data-ts="{{.Current.SunsetEpoch}}"></time></div>
+                            </div>
+                            <div class="weather-th-temp">
+                                <div>{{.T "weather.temperature"}}</div>
+                                <div class="weather-th-sub">({{.T "weather.feelslike"}})</div>
+                            </div>
+                        </div>
+                    </th>
+                    <th scope="col" class="weather-th-right">
+                        <div>{{.T "weather.wind"}}</div>
+                        <div>{{.T "weather.gust"}}</div>
+                    </th>
+                    <th scope="col" class="weather-th-right">
+                        <div>{{.T "weather.humidity"}}</div>
+                        <div>{{.T "weather.pressure"}}</div>
+                    </th>
+                </tr>
+            </thead>
+            <tbody id="weather-forecast-body">
+                {{range .Rows}}
+                <tr class="weather-row{{if .NewDay}} weather-row-newday{{end}}" data-idx="{{.Idx}}">
+                    <td class="weather-td-datetime">
+                        <time class="weather-date" data-ts="{{.Timestamp}}"></time>
+                        <time class="weather-time" data-ts="{{.Timestamp}}"></time>
+                    </td>
+                    <td class="weather-td-desc">
+                        <img src="{{.IconURL}}" alt="{{.Text}}">
+                        <div class="weather-desc-text">
+                            <div>{{.Text}}</div>
+                            {{if .ShowVis}}
+                            <div>{{$.T "weather.visibility"}}:
+                                {{if .VisKM}}<span data-km="{{.VisKM}}"></span><span class="weather-unit-thin">km</span>{{else}}{{.VisM}}<span class="weather-unit-bold">m</span>{{end}}
+                            </div>
+                            {{end}}
+                        </div>
+                    </td>
+                    <td class="weather-td-temp">
+                        <div>{{.Temp}}&thinsp;<span class="weather-unit-thin">{{$.TempUnit}}</span></div>
+                        <div>{{.FeelsLike}}&thinsp;<span class="weather-unit-thin">{{$.TempUnit}}</span></div>
+                    </td>
+                    <td class="weather-td-num">
+                        <div>{{.WindSpeed}}&thinsp;<span class="weather-unit-thin">{{$.SpeedUnit}}</span></div>
+                        <div>{{.WindGust}}&thinsp;<span class="weather-unit-thin">{{$.SpeedUnit}}</span></div>
+                    </td>
+                    <td class="weather-td-num">
+                        <div>{{.Humidity}}&thinsp;<span class="weather-unit-thin">%</span></div>
+                        <div><span data-pressure="{{.Pressure}}"></span>&thinsp;<span class="weather-unit-thin">hPa</span></div>
+                    </td>
+                </tr>
+                {{end}}
+            </tbody>
+        </table>
+        </div>
+    </div>
+</main>
+<script src="static/js/weather.min.js"></script>
+{{end}}
+{{end}}

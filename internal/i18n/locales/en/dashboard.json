@@ -1,0 +1,11 @@
+{
+  "search": {
+    "placeholder": "Search"
+  },
+  "menu": "Menu",
+  "show-more": "Show more",
+  "logo": "Logo",
+  "no-sections": "No sections configured. Edit config.yml to add tiles.",
+  "scroll-down": "Scroll down",
+  "scroll-up": "Scroll up"
+}

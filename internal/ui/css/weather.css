@@ -1,0 +1,378 @@
+/* === Weather detail page (/weather) === */
+/* Visual design follows the app's palette (slate/gray + blue/amber
+   accents); structure and behavior mirror the old app's
+   routes/weather/+page.svelte + LineChart.svelte. */
+
+:root {
+    --color-slate-50: #f8fafc;
+    --color-slate-500: #64748b;
+    --color-slate-700: #334155;
+    --color-blue-50: #eff6ff;
+    --color-red-600: #dc2626;
+    --color-orange-500: #f97316;
+    --color-orange-400: #fb923c;
+    --color-teal-400: #2dd4bf;
+    --color-violet-600: #7c3aed;
+    --color-violet-400: #a78bfa;
+    --weather-card-border: var(--color-gray-200);
+    --weather-card-shadow: 0 1px 2px rgb(0 0 0 / 0.05), 0 4px 16px rgb(0 0 0 / 0.06);
+}
+[data-theme="dark"] {
+    --weather-card-border: var(--color-gray-700);
+    --weather-card-shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 4px 16px rgb(0 0 0 / 0.25);
+}
+
+/* Page frame */
+.weather-page {
+    width: 100%;
+    max-width: 76rem;
+    margin: 0 auto;
+    padding: 0.5rem 1.25rem 2.5rem;
+}
+
+/* Two-column layout: charts left, table right; stacks on narrow screens */
+.weather-columns {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1.5rem;
+    justify-content: center;
+    align-items: flex-start;
+}
+.weather-charts-col {
+    flex: 1 1 26rem;
+    max-width: 34rem;
+    /* Stretch to the row height (set by the taller table) so the sticky
+       chart card has room to travel while the table scrolls. */
+    align-self: stretch;
+}
+.weather-charts-sticky {
+    position: sticky;
+    /* Pin below the sticky site header, with a small gap. */
+    top: calc(var(--header-h) + 0.5rem);
+    /* Stacking order on this page: site header (50) > chart card (2) >
+       forecast table incl. its sticky head (1) > rows. Keeps the pinned
+       charts above the table when the columns wrap on narrow screens. */
+    z-index: 2;
+}
+.weather-table-wrap {
+    flex: 1 1 32rem;
+    max-width: 44rem;
+    position: relative;
+    z-index: 1;
+}
+
+/* Cards */
+.weather-charts-card,
+.weather-table-wrap {
+    background: var(--color-white);
+    border: 1px solid var(--weather-card-border);
+    border-radius: 0.75rem;
+    box-shadow: var(--weather-card-shadow);
+}
+[data-theme="dark"] .weather-charts-card,
+[data-theme="dark"] .weather-table-wrap {
+    background: var(--color-slate-800);
+}
+.weather-charts-card {
+    overflow: hidden;
+}
+.weather-table-wrap {
+    padding: 0.375rem;
+    animation: weather-fly-in 400ms ease-out; /* old app: in:fly y:-20 */
+}
+@keyframes weather-fly-in {
+    from {
+        opacity: 0;
+        transform: translateY(-20px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+/* Charts: transparent inside the card, hairline dividers between them */
+.weather-chart {
+    display: block;
+    width: 100%;
+    height: auto;
+    padding: 1rem 1.25rem 0.75rem;
+}
+.weather-chart + .weather-chart {
+    border-top: 1px solid var(--color-gray-100);
+}
+[data-theme="dark"] .weather-chart + .weather-chart {
+    border-top-color: rgb(55 65 81 / 0.6);
+}
+/* Chart text sizes are in SVG user units and scale with the viewBox
+   (540 units ≈ 500px rendered, factor ~0.93). The old app used the SVG
+   default of 16 units (~14px rendered) with dark gray-800/80 labels;
+   these values match or slightly exceed that readability. */
+.weather-chart text {
+    font-size: 15px;
+}
+.weather-chart .weather-axis-label {
+    font-size: 16px;
+    font-weight: 600;
+}
+.weather-chart-labels {
+    color: var(--color-slate-700);
+    fill: currentColor;
+}
+[data-theme="dark"] .weather-chart-labels {
+    color: var(--color-slate-300);
+}
+.weather-day-label {
+    font-weight: 600;
+}
+.weather-chart-grid {
+    stroke: rgb(100 116 139 / 0.35);
+    stroke-dasharray: 1 6;
+    stroke-width: 1.5;
+    stroke-linecap: round;
+}
+[data-theme="dark"] .weather-chart-grid {
+    stroke: rgb(148 163 184 / 0.3);
+}
+.weather-chart-cursor {
+    fill: rgb(37 99 235 / 0.07); /* fallback for browsers without color-mix */
+    fill: color-mix(in srgb, var(--c1) 8%, transparent);
+}
+[data-theme="dark"] .weather-chart-cursor {
+    fill: rgb(96 165 250 / 0.1);
+    fill: color-mix(in srgb, var(--c1) 12%, transparent);
+}
+
+/* Per-chart accent colors. Each chart declares its series colors as
+   custom properties; the line/legend rules below consume them.
+   1 = temperature (red/orange), 2 = wind (teal/sky),
+   3 = humidity (blue), 4 = pressure (violet). */
+.weather-charts-card > svg:nth-of-type(1) {
+    --c1: var(--color-red-600);
+    --c2: var(--color-orange-500);
+}
+.weather-charts-card > svg:nth-of-type(2) {
+    --c1: var(--color-teal-600);
+    --c2: var(--color-sky-600);
+}
+.weather-charts-card > svg:nth-of-type(3) {
+    --c1: var(--color-blue-600);
+}
+.weather-charts-card > svg:nth-of-type(4) {
+    --c1: var(--color-violet-600);
+}
+[data-theme="dark"] .weather-charts-card > svg:nth-of-type(1) {
+    --c1: var(--color-red-400);
+    --c2: var(--color-orange-400);
+}
+[data-theme="dark"] .weather-charts-card > svg:nth-of-type(2) {
+    --c1: var(--color-teal-400);
+    --c2: var(--color-sky-400);
+}
+[data-theme="dark"] .weather-charts-card > svg:nth-of-type(3) {
+    --c1: var(--color-blue-400);
+}
+[data-theme="dark"] .weather-charts-card > svg:nth-of-type(4) {
+    --c1: var(--color-violet-400);
+}
+
+.weather-chart-legend1 {
+    fill: var(--c1);
+    font-weight: 600;
+}
+.weather-chart-legend2 {
+    fill: var(--c2);
+    font-weight: 600;
+}
+.weather-chart-line1 {
+    stroke: var(--c1);
+    stroke-width: 2;
+    fill: none;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+.weather-chart-line2 {
+    stroke: var(--c2);
+    stroke-width: 2;
+    fill: none;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+/* Table */
+.weather-table {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+    color: var(--color-slate-600);
+    font-variant-numeric: tabular-nums;
+}
+[data-theme="dark"] .weather-table {
+    color: var(--color-slate-400);
+}
+
+/* thead: sticky below the site header, quiet uppercase labels.
+   z-index keeps it above its own rows (guard against border-collapse
+   paint quirks); the table wrap's z-index places the whole table below
+   the pinned chart card. */
+.weather-thead {
+    position: sticky;
+    top: var(--header-h);
+    z-index: 1;
+    background: var(--color-slate-50);
+    font-size: 0.7rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--color-slate-500);
+}
+[data-theme="dark"] .weather-thead {
+    background: var(--color-slate-900);
+    color: var(--color-slate-400);
+}
+.weather-thead th {
+    padding: 0.625rem 1rem;
+    border-bottom: 1px solid var(--color-gray-200);
+    font-weight: 600;
+}
+[data-theme="dark"] .weather-thead th {
+    border-bottom-color: var(--color-gray-700);
+}
+.weather-th-right {
+    text-align: right;
+}
+.weather-th-main-flex {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+.weather-sun {
+    margin-left: 0.25rem;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.125rem;
+}
+.weather-sun-row {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+}
+.weather-sun-row .icon:first-child {
+    color: var(--color-amber-500); /* sun */
+}
+.weather-th-temp {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+}
+.weather-th-sub {
+    font-weight: 400;
+    text-transform: none;
+    letter-spacing: normal;
+}
+
+/* Rows: whisper-quiet striping, soft hover, slim day separators */
+.weather-row {
+    border-bottom: 1px solid var(--color-gray-100);
+}
+.weather-row:nth-child(even) {
+    background: var(--color-slate-50);
+}
+.weather-row:hover {
+    background: var(--color-blue-50);
+}
+.weather-row-newday {
+    border-top: 2px solid var(--color-slate-300);
+}
+[data-theme="dark"] .weather-row {
+    border-bottom-color: rgb(55 65 81 / 0.5);
+}
+[data-theme="dark"] .weather-row:nth-child(even) {
+    background: rgb(255 255 255 / 0.03);
+}
+[data-theme="dark"] .weather-row:hover {
+    background: rgb(96 165 250 / 0.08);
+}
+[data-theme="dark"] .weather-row-newday {
+    border-top-color: var(--color-slate-600);
+}
+.weather-row:last-child {
+    border-bottom: none;
+}
+
+/* Date/time cell: muted date over prominent time */
+.weather-td-datetime {
+    padding: 0.75rem 0.5rem 0.75rem 1.25rem;
+    white-space: nowrap;
+}
+.weather-date {
+    display: block; /* <time> is inline by default */
+    text-align: center;
+    font-size: 0.75rem;
+    color: var(--color-slate-500);
+}
+.weather-time {
+    display: block; /* <time> is inline by default; blockified anyway as flex item in the sun rows */
+    text-align: center;
+    font-weight: 600;
+    color: var(--color-slate-900);
+}
+[data-theme="dark"] .weather-time {
+    color: var(--color-slate-100);
+}
+
+/* Description cell: icon + text, muted visibility line */
+.weather-td-desc {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.75rem 0.75rem 0.75rem 0;
+}
+.weather-td-desc img {
+    filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.15));
+}
+.weather-desc-text > div:first-child {
+    font-weight: 500;
+    color: var(--color-slate-800);
+}
+[data-theme="dark"] .weather-desc-text > div:first-child {
+    color: var(--color-slate-100);
+}
+.weather-desc-text > div:last-child:not(:first-child) {
+    font-size: 0.8rem;
+    color: var(--color-slate-500);
+}
+
+/* Numeric cells: primary value prominent, secondary muted beneath */
+.weather-td-temp {
+    padding: 0.75rem 1.5rem 0.75rem 0.25rem;
+    text-align: right;
+}
+.weather-td-num {
+    padding: 0.75rem 1.5rem;
+    text-align: right;
+}
+.weather-td-temp > div:first-child,
+.weather-td-num > div:first-child {
+    font-weight: 600;
+    color: var(--color-slate-900);
+}
+[data-theme="dark"] .weather-td-temp > div:first-child,
+[data-theme="dark"] .weather-td-num > div:first-child {
+    color: var(--color-slate-100);
+}
+.weather-td-temp > div:last-child,
+.weather-td-num > div:last-child {
+    font-size: 0.8rem;
+    color: var(--color-slate-500);
+}
+
+/* Unit spans */
+.weather-unit-thin {
+    font-weight: 400;
+    letter-spacing: -0.02em;
+}
+.weather-unit-bold {
+    font-weight: 700;
+}

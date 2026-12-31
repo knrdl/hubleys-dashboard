@@ -1,0 +1,11 @@
+{
+  "search": {
+    "placeholder": "بحث"
+  },
+  "menu": "القائمة",
+  "show-more": "عرض المزيد",
+  "logo": "الشعار",
+  "no-sections": "لا توجد أقسام مهيأة. عدّل config.yml لإضافة المربعات.",
+  "scroll-down": "التمرير لأسفل",
+  "scroll-up": "التمرير لأعلى"
+}

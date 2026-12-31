@@ -1,0 +1,199 @@
+/* === Base: variables, reset, typography, background === */
+
+/* Cross-document view transitions for MPA navigation.
+ * Chrome 126+, Safari 18.2+, Firefox 162+.
+ * Unsupported browsers fall back to normal page loads. */
+@view-transition {
+    navigation: auto;
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+    animation-duration: 0.25s;
+}
+
+:root {
+    /* Tailwind default palette - exact hex values */
+    --color-slate-100: #f1f5f9;
+    --color-slate-200: #e2e8f0;
+    --color-slate-300: #cbd5e1;
+    --color-slate-400: #94a3b8;
+    --color-slate-600: #475569;
+    --color-slate-900: #0f172a;
+
+    --color-gray-100: #f3f4f6;
+    --color-gray-200: #e5e7eb;
+    --color-gray-400: #9ca3af;
+    --color-gray-500: #6b7280;
+    --color-gray-700: #374151;
+    --color-gray-900: #111827;
+
+    --color-zinc-700: #3f3f46;
+
+    --color-stone-200: #e7e5e4;
+    --color-stone-700: #44403c;
+
+    --color-blue-100: #dbeafe;
+    --color-blue-400: #60a5fa;
+    --color-blue-500: #3b82f6;
+    --color-blue-600: #2563eb;
+    --color-blue-700: #1d4ed8;
+    --color-blue-800: #1e40af;
+
+    --color-sky-100: #e0f2fe;
+    --color-sky-700: #0369a1;
+
+    --color-teal-600: #0d9488;
+
+    --color-indigo-700: #4338ca;
+
+    --color-neutral-300: #d4d4d4;
+    --color-neutral-400: #a3a3a3;
+    --color-red-300: #fca5a5;
+    --color-red-400: #f87171;
+    --color-red-500: #ef4444;
+
+    /* Settings pages */
+    --color-blue-200: #bfdbfe;
+    --color-blue-300: #93c5fd;
+    --color-slate-500: #64748b;
+    --color-slate-700: #334155;
+    --color-green-100: #dcfce7;
+    --color-green-200: #bbf7d0;
+    --color-green-600: #16a34c;
+    --color-green-700: #15803d;
+    --color-green-800: #166534;
+    --color-red-100: #fee2e2;
+    --color-red-200: #fecaca;
+    --color-red-700: #b91c1c;
+    --color-red-800: #991b1b;
+
+    /* Clock pages */
+    --color-white: #ffffff;
+    --color-gray-50: #f9fafb;
+    --color-gray-300: #d1d5db;
+    --color-gray-600: #4b5563;
+    --color-gray-800: #1f2937;
+    --color-slate-800: #1e293b;
+    --color-emerald-300: #6ee7b7;
+    --color-emerald-400: #34d399;
+    --color-emerald-500: #10b981;
+    --color-emerald-600: #059669;
+    --color-amber-300: #fcd34d;
+    --color-amber-400: #fbbf24;
+    --color-amber-500: #f59e0b;
+    --color-amber-600: #d97706;
+    --color-sky-300: #7dd3fc;
+    --color-sky-400: #38bdf8;
+    --color-sky-500: #0ea5e9;
+    --color-sky-600: #0284c7;
+    --color-rose-500: #f43f5e;
+    --color-rose-600: #e11d48;
+}
+
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+/* Inline SVG icons — scales with font size, aligns with text */
+.icon {
+    width: 1em;
+    height: 1em;
+    display: inline-block;
+    vertical-align: -0.125em;
+}
+
+/* Visually hidden but available to screen readers (Tailwind sr-only) */
+.sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border-width: 0;
+}
+
+/* Author styles override the UA stylesheet's [hidden] { display: none },
+   so a component display rule (e.g. .settings-message { display: flex })
+   would keep a hidden element visible — !important beats component
+   display rules regardless of bundle order. */
+[hidden] {
+    display: none !important;
+}
+
+/* Prevents accidental text selection when clicking or double-clicking
+   controls. The -webkit- prefix keeps older Safari happy. */
+button,
+[role="button"],
+label {
+    -webkit-user-select: none;
+    user-select: none;
+}
+
+label input,
+label select,
+label textarea {
+    -webkit-user-select: text;
+    user-select: text;
+}
+
+/* overflow-x: clip (not hidden): hidden would make html/body scroll
+   containers and break position: sticky (weather page charts, table head).
+   clip prevents horizontal scrolling without creating a scroll container.
+   overscroll-behavior: none keeps rubber-band overscroll / scroll chaining
+   past the scroll limits from dragging the sticky header along. */
+html {
+    overflow-x: clip;
+    overscroll-behavior: none;
+}
+
+body {
+    font-family: Arial, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif;
+    overflow-x: clip;
+}
+
+body {
+    background: #fefefe;
+}
+
+[data-theme="dark"] body {
+    background: #121212;
+}
+
+/* Background layer — fixed backdrop, sibling of .page (not a parent) */
+/* bg-linear-to-b from-slate-200 via-blue-100 to-sky-100 */
+/* dark:from-gray-700 dark:via-zinc-700 dark:to-stone-700 */
+
+.bg-layer {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: -100;
+    background: linear-gradient(to bottom,
+        var(--color-slate-200),
+        var(--color-blue-100),
+        var(--color-sky-100));
+}
+
+[data-theme="dark"] .bg-layer {
+    background: linear-gradient(to bottom,
+        var(--color-gray-700),
+        var(--color-zinc-700),
+        var(--color-stone-700));
+}
+
+/* Page content — flows normally above the background */
+
+.page {
+    display: flex;
+    min-height: 100vh;
+    flex-direction: column;
+    align-items: center;
+}

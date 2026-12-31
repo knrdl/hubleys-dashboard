@@ -1,0 +1,73 @@
+{{/* System settings page (/settings/system), ported from the old app's
+     src/routes/settings/system/+page.svelte. Shared defines (settings-nav,
+     settings-message) live in shared.html. */}}
+
+{{define "settings-system"}}{{template "settings-head" .}}{{template "settings-system-content" .}}{{template "page-foot" .}}{{end}}
+
+{{define "settings-system-content"}}
+<main class="settings-panel settings">
+    {{template "settings-nav" .}}
+    {{if .Message}}{{template "settings-message" .Message}}{{end}}
+    {{template "settings-system-form" .}}
+</main>
+{{end}}
+
+{{/* System page form (old app: settings/system/+page.svelte). Theme and
+     language are radio groups posting to the same subpath (user decision:
+     radios instead of the old app's theme <select>). The language text
+     input is hidden by CSS when "auto" is checked (:has(); browsers
+     without support keep it visible and usable — the server ignores it in
+     auto mode). No required attribute: a display:none required input
+     would block submission in auto mode. */}}
+{{define "settings-system-form"}}
+<form method="POST" action="./{{.ActiveTab}}" class="settings-form">
+    <h3 class="settings-label">{{.T "settings.system.theme"}}</h3>
+    <ul class="settings-radio-list settings-theme-list">
+        <li class="settings-radio-item">
+            <label class="settings-radio">
+                <input type="radio" name="theme" value="system"{{if eq .Theme "system"}} checked{{end}}>
+                <span>{{.T "settings.system.theme-auto"}}</span>
+            </label>
+        </li>
+        <li class="settings-radio-item">
+            <label class="settings-radio">
+                <input type="radio" name="theme" value="light"{{if eq .Theme "light"}} checked{{end}}>
+                <span>{{.T "settings.system.theme-light"}}</span>
+            </label>
+        </li>
+        <li class="settings-radio-item">
+            <label class="settings-radio">
+                <input type="radio" name="theme" value="dark"{{if eq .Theme "dark"}} checked{{end}}>
+                <span>{{.T "settings.system.theme-dark"}}</span>
+            </label>
+        </li>
+    </ul>
+
+    <h3 class="settings-label">{{.T "settings.system.language"}}</h3>
+    <ul class="settings-radio-list">
+        <li class="settings-radio-item">
+            <label class="settings-radio">
+                <input type="radio" name="language-mode" value="auto" id="language-auto"{{if not .LanguageManual}} checked{{end}}>
+                <span>{{.T "settings.system.language-auto"}}</span>
+            </label>
+        </li>
+        <li class="settings-radio-item">
+            <label class="settings-radio">
+                <input type="radio" name="language-mode" value="manual" id="language-manual"{{if .LanguageManual}} checked{{end}}>
+                <span>{{.T "settings.system.language-manual"}}</span>
+            </label>
+            <label class="settings-language-input">
+                <input type="text" name="language" value="{{.LanguageValue}}"
+                       placeholder="{{.T "settings.system.language-placeholder"}}">
+            </label>
+        </li>
+    </ul>
+    <p class="settings-current-lang">{{.T "settings.system.current-language"}}
+        <span class="settings-lang-badge">{{.User.Lang}}</span>
+    </p>
+
+    <div class="settings-actions">
+        <button type="submit" class="settings-save">{{icon "floppy-disk"}}<span>{{.T "common.save"}}</span></button>
+    </div>
+</form>
+{{end}}

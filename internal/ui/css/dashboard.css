@@ -1,0 +1,296 @@
+/* === Dashboard page layout === */
+
+/* Dashboard main (matches +page.svelte) */
+/* flex w-full grow flex-col items-center p-3 */
+
+.dashboard {
+    display: flex;
+    width: 100%;
+    flex-grow: 1;
+    flex-direction: column;
+    align-items: center;
+    padding: 0.75rem; /* p-3 */
+    scrollbar-width: thin; /* old app +page.svelte <style> main */
+}
+
+/* Split position: main becomes the scroll container
+   (old app: relative overflow-y-scroll pt-[15vh]) */
+.dashboard-split {
+    position: relative;
+    overflow-y: scroll;
+    padding-top: 15vh; /* pt-[15vh] */
+}
+
+/* Section (matches +page.svelte section) */
+/* flex flex-col justify-center; max-w-screen-lg only when layout=center */
+
+.dashboard .section {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+}
+.dashboard .section-center {
+    max-width: 1024px; /* max-w-screen-lg, layout=center only */
+}
+
+/* Section header: mt-4 flex flex-col items-center justify-center */
+
+.dashboard .section-header {
+    margin-top: 1rem; /* mt-4 */
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+}
+
+/* h2: text-3xl text-slate-200 with text-shadow from +page.svelte <style> */
+
+.dashboard .section-header h2 {
+    font-size: 1.875rem; /* text-3xl */
+    line-height: 2.25rem;
+    color: var(--color-slate-200); /* text-slate-200 */
+    text-shadow:
+        -1px -1px 0 #6666,
+        0 -1px 0 #6666,
+        1px -1px 0 #6666,
+        -1px 0 0 #6666,
+        1px 0 0 #6666,
+        -1px 1px 0 #6666,
+        0 1px 0 #6666,
+        1px 1px 0 #6666;
+}
+
+/* h3: text-xl text-slate-200 with same text-shadow */
+
+.dashboard .section-header h3 {
+    font-size: 1.25rem; /* text-xl */
+    line-height: 1.75rem;
+    color: var(--color-slate-200); /* text-slate-200 */
+    text-shadow:
+        -1px -1px 0 #6666,
+        0 -1px 0 #6666,
+        1px -1px 0 #6666,
+        -1px 0 0 #6666,
+        1px 0 0 #6666,
+        -1px 1px 0 #6666,
+        0 1px 0 #6666,
+        1px 1px 0 #6666;
+}
+
+/* Tiles container: flex flex-wrap justify-center */
+
+.dashboard .tiles {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+}
+
+/* Empty state */
+.dashboard .empty {
+    text-align: center;
+    color: var(--color-slate-300);
+    padding: 4rem 2rem;
+}
+
+/* Tiles wrapper around all sections (old app +page.svelte div:
+   flex flex-col place-content-end, mt-6; position bottom adds grow;
+   position split makes it absolute top-[100vh] pb-6 instead of mt-6) */
+.dashboard .tiles-wrapper {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end; /* place-content-end */
+    margin-top: 1.5rem; /* mt-6 */
+}
+.dashboard .tiles-wrapper-bottom {
+    flex-grow: 1; /* class:grow for position=bottom */
+}
+.dashboard .tiles-wrapper-split {
+    position: absolute;
+    top: 100vh; /* top-[100vh] */
+    padding-bottom: 1.5rem; /* pb-6 */
+    margin-top: 0; /* split replaces mt-6 */
+}
+
+/* Split scroll buttons (old app: sections with angle-down/up Fa icons,
+   text-gray-100/50 hover:scale-105 hover:text-white, size 3x).
+   Rendered hidden, revealed by dashboard.js once wired. */
+.dashboard .scroll-down-section {
+    display: flex;
+    flex-grow: 1;
+    align-items: center;
+    justify-content: center;
+}
+.dashboard .scroll-up-section {
+    display: flex;
+    flex-grow: 1;
+    justify-content: center;
+}
+.dashboard .scroll-button {
+    background: none;
+    border: none;
+    padding: 0;
+    cursor: pointer;
+    font-size: 3rem; /* Fa size="3x" — .icon scales with font size */
+    color: rgb(243 244 246 / 0.5); /* text-gray-100/50 */
+    transition: transform 0.1s, color 0.1s;
+}
+.dashboard .scroll-button:hover {
+    color: var(--color-white); /* hover:text-white */
+    transform: scale(1.05); /* hover:scale-105 */
+}
+
+/* === Search bar (matches old app src/routes/search/Widget.svelte) === */
+
+/* Section wrapper: flex w-full justify-center */
+.dashboard .searchbar-section {
+    display: flex;
+    width: 100%;
+    justify-content: center;
+}
+
+/* Form: max-w-lg grow */
+.searchbar-form {
+    max-width: 32rem; /* max-w-lg */
+    flex-grow: 1;
+}
+
+/* Group: group relative z-10 flex */
+.searchbar-group {
+    position: relative;
+    z-index: 10;
+    display: flex;
+}
+
+/* Engine select (only rendered with >1 engines):
+   cursor-pointer rounded-l-full border border-r-0 border-gray-300
+   bg-gray-100/70 pl-2 text-center text-sm font-medium text-gray-700
+   group-hover:bg-gray-200 focus:ring-2 focus:ring-gray-100 focus:outline-hidden
+   dark:border-gray-600 dark:bg-gray-700/80 dark:text-white
+   dark:group-hover:bg-gray-700 dark:focus:ring-gray-700 */
+.searchbar-select {
+    cursor: pointer;
+    border: 1px solid var(--color-gray-300);
+    border-right: 0;
+    border-radius: 9999px 0 0 9999px; /* rounded-l-full */
+    background: rgb(243 244 246 / 0.7); /* bg-gray-100/70 */
+    padding-left: 0.5rem; /* pl-2 */
+    text-align: center;
+    font-size: 0.875rem; /* text-sm */
+    font-weight: 500; /* font-medium */
+    color: var(--color-gray-700); /* text-gray-700 */
+}
+.searchbar-group:hover .searchbar-select {
+    background: var(--color-gray-200); /* group-hover:bg-gray-200 */
+}
+.searchbar-select:focus {
+    outline: none; /* focus:outline-hidden */
+    box-shadow: 0 0 0 2px var(--color-gray-100); /* focus:ring-2 focus:ring-gray-100 */
+}
+[data-theme="dark"] .searchbar-select {
+    border-color: var(--color-gray-600); /* dark:border-gray-600 */
+    background: rgb(55 65 81 / 0.8); /* dark:bg-gray-700/80 */
+    color: var(--color-white); /* dark:text-white */
+}
+[data-theme="dark"] .searchbar-group:hover .searchbar-select {
+    background: var(--color-gray-700); /* dark:group-hover:bg-gray-700 */
+}
+[data-theme="dark"] .searchbar-select:focus {
+    box-shadow: 0 0 0 2px var(--color-gray-700); /* dark:focus:ring-gray-700 */
+}
+
+/* Input wrap: relative w-full (+ rounded-l-full with a single engine) */
+.searchbar-inputwrap {
+    position: relative;
+    width: 100%;
+}
+.searchbar-inputwrap.searchbar-single {
+    border-radius: 9999px 0 0 9999px; /* rounded-l-full */
+}
+
+/* Input: block w-full rounded-r-full border border-gray-300 bg-gray-100/70
+   p-2.5 text-gray-900 placeholder-gray-600 group-hover:bg-gray-200
+   focus:ring-2 focus:ring-gray-100 focus:outline-hidden
+   dark:border-gray-600 dark:bg-gray-700/75 dark:text-white
+   dark:placeholder-gray-400 dark:group-hover:bg-gray-700 dark:focus:ring-gray-700
+   (+ rounded-l-full with a single engine, border-l-0 next to the select) */
+.searchbar-input {
+    display: block;
+    width: 100%;
+    border: 1px solid var(--color-gray-300);
+    border-radius: 0 9999px 9999px 0; /* rounded-r-full */
+    background: rgb(243 244 246 / 0.7); /* bg-gray-100/70 */
+    padding: 0.625rem; /* p-2.5 */
+    color: var(--color-gray-900); /* text-gray-900 */
+    appearance: none; /* safari problems (old app <style>) */
+}
+.searchbar-input::placeholder {
+    color: var(--color-gray-600); /* placeholder-gray-600 */
+}
+.searchbar-group:hover .searchbar-input {
+    background: var(--color-gray-200); /* group-hover:bg-gray-200 */
+}
+.searchbar-input:focus {
+    outline: none; /* focus:outline-hidden */
+    box-shadow: 0 0 0 2px var(--color-gray-100); /* focus:ring-2 focus:ring-gray-100 */
+}
+.searchbar-input.searchbar-single {
+    border-radius: 9999px; /* rounded-l-full + rounded-r-full */
+}
+.searchbar-input.searchbar-with-select {
+    border-left: 0; /* border-l-0 */
+}
+[data-theme="dark"] .searchbar-input {
+    border-color: var(--color-gray-600); /* dark:border-gray-600 */
+    background: rgb(55 65 81 / 0.75); /* dark:bg-gray-700/75 */
+    color: var(--color-white); /* dark:text-white */
+}
+[data-theme="dark"] .searchbar-input::placeholder {
+    color: var(--color-gray-400); /* dark:placeholder-gray-400 */
+}
+[data-theme="dark"] .searchbar-group:hover .searchbar-input {
+    background: var(--color-gray-700); /* dark:group-hover:bg-gray-700 */
+}
+[data-theme="dark"] .searchbar-input:focus {
+    box-shadow: 0 0 0 2px var(--color-gray-700); /* dark:focus:ring-gray-700 */
+}
+
+/* Submit button: absolute top-0 right-0 flex h-full w-10 items-center
+   justify-center rounded-r-full border border-gray-300 bg-gray-100/10
+   text-sm font-medium text-gray-900 group-hover:bg-gray-200
+   focus:ring-2 focus:ring-gray-100 focus:outline-hidden
+   dark:border-gray-600 dark:bg-gray-700/75 dark:text-gray-100
+   dark:group-hover:bg-gray-700 dark:focus:ring-blue-800 */
+.searchbar-submit {
+    position: absolute;
+    top: 0;
+    right: 0;
+    display: flex;
+    height: 100%;
+    width: 2.5rem; /* w-10 */
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--color-gray-300);
+    border-radius: 0 9999px 9999px 0; /* rounded-r-full */
+    background: rgb(243 244 246 / 0.1); /* bg-gray-100/10 */
+    font-size: 0.875rem; /* text-sm */
+    font-weight: 500; /* font-medium */
+    color: var(--color-gray-900); /* text-gray-900 */
+}
+.searchbar-group:hover .searchbar-submit {
+    background: var(--color-gray-200); /* group-hover:bg-gray-200 */
+}
+.searchbar-submit:focus {
+    outline: none; /* focus:outline-hidden */
+    box-shadow: 0 0 0 2px var(--color-gray-100); /* focus:ring-2 focus:ring-gray-100 */
+}
+[data-theme="dark"] .searchbar-submit {
+    border-color: var(--color-gray-600); /* dark:border-gray-600 */
+    background: rgb(55 65 81 / 0.75); /* dark:bg-gray-700/75 */
+    color: var(--color-gray-100); /* dark:text-gray-100 */
+}
+[data-theme="dark"] .searchbar-group:hover .searchbar-submit {
+    background: var(--color-gray-700); /* dark:group-hover:bg-gray-700 */
+}
+[data-theme="dark"] .searchbar-submit:focus {
+    box-shadow: 0 0 0 2px var(--color-blue-800); /* dark:focus:ring-blue-800 */
+}

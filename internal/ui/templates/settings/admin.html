@@ -1,0 +1,32 @@
+{{/* Admin settings page (/settings/admin), ported from the old app's
+     src/routes/settings/admin/+page.svelte. Shared defines (settings-nav,
+     settings-message) live in shared.html. */}}
+
+{{define "settings-admin"}}{{template "settings-head" .}}{{template "settings-admin-content" .}}{{template "page-foot" .}}{{end}}
+
+{{/* The reload form posts to the same subpath; the save handler
+     admin-gates it (403 for non-admins). */}}
+{{define "settings-admin-content"}}
+<main class="settings-panel settings">
+    {{template "settings-nav" .}}
+    {{if .Message}}{{template "settings-message" .Message}}{{end}}
+    <form method="POST" action="./{{.ActiveTab}}" class="settings-form">
+        <button type="submit" class="settings-reload">{{icon "rotate"}}<span>{{.T "settings.admin.reload-app"}}</span></button>
+        <ul class="settings-reload-desc">
+            <li>{{.T "settings.admin.reload-desc-config"}}</li>
+            <li>{{.T "settings.admin.reload-desc-users"}}</li>
+            <li>{{.T "settings.admin.reload-desc-caches"}}</li>
+        </ul>
+    </form>
+    <div class="settings-auth-card">
+        <h3 class="settings-label">{{.T "settings.admin.auth-data"}}</h3>
+        <ul class="settings-data-list">
+            <li><span class="settings-data-label">{{.T "settings.admin.userid"}}:</span> <span class="settings-data-value">{{.User.UserID}}</span></li>
+            <li><span class="settings-data-label">{{.T "settings.admin.username"}}:</span> <span class="settings-data-value">{{.User.Username}}</span></li>
+            <li><span class="settings-data-label">{{.T "settings.admin.email"}}:</span> <span class="settings-data-value">{{.User.Email}}</span></li>
+            <li><span class="settings-data-label">{{.T "settings.admin.groups"}}:</span> <span class="settings-data-value">{{.AdminGroups}}</span></li>
+            <li><span class="settings-data-label">{{.T "settings.admin.is-admin"}}:</span> <span class="settings-data-value">{{.User.IsAdmin}}</span></li>
+        </ul>
+    </div>
+</main>
+{{end}}

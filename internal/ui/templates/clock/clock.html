@@ -1,0 +1,38 @@
+{{/* Analog clock page (/clock). The tab navigation shared by all clock
+     pages lives in tabs.html (template "clock-tabs"). */}}
+
+{{define "clock"}}{{template "head-open" .}}<title>{{.T "clock.clock"}}</title><link rel="stylesheet" href="{{.RelBase}}static/css/clock.min.css">{{template "head-close" .}}{{template "page-body-open" .}}{{template "clock-content" .}}{{template "page-foot" .}}{{end}}
+
+{{define "clock-content"}}
+<main class="clock-panel">
+    {{template "clock-tabs" .}}
+    <div class="clock-analog" id="analog-clock">
+        <svg viewBox="0 0 100 100" width="300" height="300" class="clock-analog-face" role="img" aria-label="{{.T "clock.clock"}}">
+            <circle cx="50" cy="50" r="46" class="clock-analog-outline"/>
+            <g class="clock-analog-markers">
+                <line x1="50" y1="7" x2="50" y2="12" transform="rotate(0 50 50)"/>
+                <line x1="50" y1="7" x2="50" y2="12" transform="rotate(30 50 50)"/>
+                <line x1="50" y1="7" x2="50" y2="12" transform="rotate(60 50 50)"/>
+                <line x1="50" y1="7" x2="50" y2="12" transform="rotate(90 50 50)"/>
+                <line x1="50" y1="7" x2="50" y2="12" transform="rotate(120 50 50)"/>
+                <line x1="50" y1="7" x2="50" y2="12" transform="rotate(150 50 50)"/>
+                <line x1="50" y1="7" x2="50" y2="12" transform="rotate(180 50 50)"/>
+                <line x1="50" y1="7" x2="50" y2="12" transform="rotate(210 50 50)"/>
+                <line x1="50" y1="7" x2="50" y2="12" transform="rotate(240 50 50)"/>
+                <line x1="50" y1="7" x2="50" y2="12" transform="rotate(270 50 50)"/>
+                <line x1="50" y1="7" x2="50" y2="12" transform="rotate(300 50 50)"/>
+                <line x1="50" y1="7" x2="50" y2="12" transform="rotate(330 50 50)"/>
+            </g>
+            <line id="clock-hour-hand" class="clock-hand-hour" x1="50" y1="50" x2="50" y2="30"/>
+            <line id="clock-minute-hand" class="clock-hand-minute" x1="50" y1="50" x2="50" y2="16"/>
+            <line id="clock-second-hand" class="clock-hand-second" x1="50" y1="50" x2="50" y2="12"/>
+            <circle cx="50" cy="50" r="2.5" class="clock-analog-center"/>
+        </svg>
+        <div class="clock-datetime">
+            <time id="clock-date" class="clock-date"></time>
+            <time id="clock-time" class="clock-time"></time>
+        </div>
+    </div>
+</main>
+<script src="static/js/clock.min.js"></script>
+{{end}}

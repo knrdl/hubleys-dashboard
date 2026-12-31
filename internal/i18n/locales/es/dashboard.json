@@ -1,0 +1,11 @@
+{
+  "search": {
+    "placeholder": "Buscar"
+  },
+  "menu": "menú",
+  "show-more": "mostrar más",
+  "logo": "logo",
+  "no-sections": "No hay secciones configuradas. Edita config.yml para añadir mosaicos.",
+  "scroll-down": "Desplazarse hacia abajo",
+  "scroll-up": "Desplazarse hacia arriba"
+}

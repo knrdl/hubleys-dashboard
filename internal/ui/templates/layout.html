@@ -1,0 +1,110 @@
+{{/* Shared page shell. The page-composition invariant (head-open, the
+     page's own <title> line, head-close, page-body-open, content define,
+     page-foot; header and widgets.js come from the shell itself) and the
+     /settings interstitial exception are documented in AGENTS.md —
+     "Page shell invariant". */}}
+
+{{/* head-open: doctype, <html> attributes (lang, theme, rel-base) and the
+     start of <head> (charset, viewport) — up to the point where the page
+     template renders its own <title>. Needs .User.Lang, .Settings.Theme
+     and .RelBase on the data. */}}
+{{define "head-open"}}<!DOCTYPE html>
+<html lang="{{.User.Lang}}"
+      data-theme-setting="{{.Settings.Theme}}"
+      data-theme="{{if eq .Settings.Theme "dark"}}dark{{else}}light{{end}}"
+      data-rel-base="{{.RelBase}}">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+{{end}}
+
+{{/* head-close: the rest of <head> (theme.js, CSS bundle, favicon) and the
+     <body> opening tag — rendered by every page template right after its
+     <title> line. */}}
+{{define "head-close"}}    <script src="{{.RelBase}}static/js/theme.min.js"></script>
+    <link rel="stylesheet" href="{{.RelBase}}static/css/common.min.css">
+    <link rel="icon" href="{{.RelBase}}favicon">
+</head>
+<body>
+{{end}}
+
+{{/* Background layers: the base gradient plus the configured effects.
+     Constant effect values live in CSS classes (css/background.css)
+     because inline style= is CSP-forbidden; per mode exactly one layer
+     script renders (triangles: canvas + bg-triangles.js, which generates the
+     pattern itself; static: image div with data-bg-url + bg-static.js;
+     random: empty image div + bg-random.js) — rationale in AGENTS.md,
+     Settings pages. Particles are independent of the mode: when set, a
+     canvas with data-particles=<name> + bg-particles.js renders on top of
+     the dots layer (old app: ParticlesBackground in +layout.svelte).
+     $.RelBase / $.BgURL (root dot) because `with` rebinds dot to the
+     BackgroundConfig; .ParticlesName validates .Particles against the
+     known names ("" = no layer). */}}
+{{define "bg-layers"}}    <div class="bg-layer" aria-hidden="true"></div>
+    {{with .Settings.Background}}{{if eq .Background "triangles"}}    <canvas class="bg-effect bg-triangles" aria-hidden="true"></canvas>
+    <script src="{{$.RelBase}}static/js/bg-triangles.min.js"></script>
+{{else if eq .Background "static"}}{{$imgURL := .StaticImageURL}}{{if $imgURL}}    <div class="bg-effect bg-image" data-bg-url="{{$.BgURL $imgURL}}" aria-hidden="true"></div>
+    <script src="{{$.RelBase}}static/js/bg-static.min.js"></script>
+{{end}}{{else if eq .Background "random"}}    <div class="bg-effect bg-image" aria-hidden="true"></div>
+    <script src="{{$.RelBase}}static/js/bg-random.min.js"></script>
+{{end}}{{if .BlurMode}}<div class="bg-effect bg-blur-{{.BlurMode}}" aria-hidden="true"></div>{{end}}{{if .Dots}}<div class="bg-effect bg-dots" aria-hidden="true"></div>{{end}}{{if $p := .ParticlesName}}    <canvas class="bg-effect bg-particles" data-particles="{{$p}}" aria-hidden="true"></canvas>
+    <script src="{{$.RelBase}}static/js/bg-particles.min.js"></script>
+{{end}}{{end}}
+{{end}}
+
+{{define "html-foot"}}</body>
+</html>
+{{end}}
+
+{{/* page-body-open: everything after <body> that shell pages share — the
+     background layers, the .page wrapper and the header. Rendered by every
+     page template after head-close. */}}
+{{define "page-body-open"}}{{template "bg-layers" .}}    <div class="page">
+{{template "page-header" .}}
+{{end}}
+
+{{define "page-foot"}}
+    <script src="{{.RelBase}}static/js/widgets.min.js"></script>
+    <script src="{{.RelBase}}static/js/prefetch.min.js"></script>
+    </div>
+{{template "html-foot" .}}{{end}}
+
+{{/* Header shown on every page, invoked automatically by page-body-open —
+     page templates never call it directly. Left: weather widget (if
+     enabled), center: settings link on the dashboard, home link
+     everywhere else, right: clock widget (if enabled); IsDashboard
+     selects the center link. All hrefs are relative and prefixed with
+     RelBase. The dashboard settings link skipping the /settings
+     interstitial (and its localStorage rewrite by widgets.js) is a user
+     decision — see AGENTS.md, Settings pages. */}}
+{{define "page-header"}}
+<header class="header">
+    <div class="header-left">
+        {{if .ShowWeather}}
+            {{if .Weather}}
+            {{template "weather-widget" .Weather}}
+            {{else}}
+            <a href="{{.RelBase}}weather" class="header-link weather-widget" id="weather-widget">
+                <span class="weather-loading">{{icon "ellipsis"}}</span>
+            </a>
+            {{end}}
+        {{else if .ShowWeatherNotConfigured}}
+        <a href="{{.RelBase}}settings/weather" class="header-link weather-not-configured">{{icon "wrench"}}<span>{{.T "common.weather"}}</span></a>
+        {{end}}
+    </div>
+    <nav class="header-center">
+        {{if .IsDashboard}}
+        <a href="{{.RelBase}}settings/background" id="header-settings-link" data-settings-tabs="{{.SettingsTabs}}" class="header-link" title="{{.T "common.settings"}}">{{icon "cog"}}{{if .ShowSettingsText}} {{.T "common.settings"}}{{end}}</a>
+        {{else}}
+        <a href="{{.RelBase}}{{if not .RelBase}}./{{end}}" class="header-link" title="{{.T "common.home"}}">{{icon "home"}}{{if .ShowSettingsText}} {{.T "common.home"}}{{end}}</a>
+        {{end}}
+    </nav>
+    <div class="header-right">
+        {{if .ShowClock}}
+        <a href="{{.RelBase}}clock" class="header-link" id="clock-widget">
+            <time id="clock-display"></time>
+        </a>
+        {{end}}
+    </div>
+</header>
+{{end}}

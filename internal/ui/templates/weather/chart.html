@@ -1,0 +1,25 @@
+{{/* LineChart port — old app: src/routes/weather/LineChart.svelte.
+     Geometry (points, min/mid/max labels, gridlines, day-label positions)
+     is precomputed server-side by buildChart in internal/ui/weather.go.
+     Day-label text and the hover cursor are handled client-side by
+     static/js/weather.min.js. viewBox 0 0 540 160 (diaW 500 + padL 40,
+     diaH 100 + padB 60). */}}
+
+{{define "weather-chart"}}
+<svg viewBox="0 0 540 160" class="weather-chart" data-entryw="{{.EntryW}}" role="img" aria-label="{{.Legend1}}">
+    <g class="weather-chart-labels">
+        {{range .DayLabels}}<text class="weather-day-label" x="{{.X}}" y="120" data-ts="{{.TS}}"></text>{{end}}
+        <rect class="weather-chart-cursor" hidden x="40" y="0" width="{{.EntryW}}" height="100" opacity="0.5"></rect>
+        <line class="weather-chart-grid" x1="40" y1="1" x2="540" y2="1"></line>
+        <line class="weather-chart-grid" x1="40" y1="50" x2="540" y2="50"></line>
+        <line class="weather-chart-grid" x1="40" y1="99" x2="540" y2="99"></line>
+        <text class="weather-axis-label" x="37" y="0" dominant-baseline="hanging" text-anchor="end">{{.ValMax}}</text>
+        <text class="weather-axis-label" x="37" y="50" dominant-baseline="middle" text-anchor="end">{{.ValMid}}</text>
+        <text class="weather-axis-label" x="37" y="100" text-anchor="end">{{.ValMin}}</text>
+    </g>
+    <text x="0" y="130" dominant-baseline="hanging" class="weather-chart-legend1">{{.Legend1}}</text>
+    {{if .Legend2}}<text x="540" y="130" dominant-baseline="hanging" text-anchor="end" class="weather-chart-legend2">{{.Legend2}}</text>{{end}}
+    <polyline class="weather-chart-line1" points="{{.Points1}}"></polyline>
+    {{if .Points2}}<polyline class="weather-chart-line2" points="{{.Points2}}"></polyline>{{end}}
+</svg>
+{{end}}

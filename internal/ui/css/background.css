@@ -1,0 +1,68 @@
+/* Background effect layers — fixed overlay divs the page shell renders
+   from the user config (templates/layout.html, bg-layers define).
+   Layering + CSP rationale: see AGENTS.md. */
+
+.bg-effect {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+}
+
+/* static/random image — old app: fixed inset-0 z-[-90] bg-cover bg-fixed
+   bg-center div with an inline style= background-image (CSP-forbidden
+   here). */
+.bg-image {
+    z-index: -90;
+    background-size: cover;
+    background-position: center;
+    background-attachment: fixed;
+}
+
+/* triangles — fixed inset-0 z-[-80] canvas. The bitmap is generated once
+   at window size by bg-triangles.js; width/height 100% stretch it to the
+   viewport. */
+.bg-triangles {
+    z-index: -80;
+    width: 100%;
+    height: 100%;
+}
+
+/* blur=dark — old app: blurDark */
+.bg-blur-dark {
+    z-index: -70;
+    background: linear-gradient(to right, rgba(5, 8, 101, 0.8), rgba(0, 24, 49, 0));
+}
+
+/* blur=light — old app: blurLight */
+.bg-blur-light {
+    z-index: -70;
+    background: linear-gradient(to right, rgba(245, 235, 235, 0.6), rgba(255, 24, 49, 0));
+}
+
+/* dots — old app: dotMatrix (6x6 SVG with a 1x1 white rect, base64 so the
+   CSS minifier's comment/whitespace stripping cannot corrupt it), repeat,
+   opacity-20. */
+.bg-dots {
+    z-index: -60;
+    opacity: 0.2;
+    background: url("data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz48c3ZnIHZlcnNpb249IjEuMSIgaWQ9IkxheWVyXzEiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyIgeD0iMHB4IiB5PSIwcHgiIHdpZHRoPSI2cHgiIGhlaWdodD0iNnB4IiB2aWV3Qm94PSIwIDAgNiA2IiBzdHlsZT0iZW5hYmxlLWJhY2tncm91bmQ6bmV3IDAgMCA2IDY7IiB4bWw6c3BhY2U9InByZXNlcnZlIj48c3R5bGUgdHlwZT0idGV4dC9jc3MiPi5zdDB7ZmlsbDojRkZGRkZGO308L3N0eWxlPjxyZWN0IGNsYXNzPSJzdDAiIHdpZHRoPSIxIiBoZWlnaHQ9IjEiLz48L3N2Zz4K") repeat;
+}
+
+/* particles — old app: ParticlesBackground (@tsparticles/svelte) canvas,
+   fixed inset-0 with z-index 0 (fullScreen.zIndex default) inside the old
+   app's z-[-100] root: painted ABOVE non-positioned content and BELOW
+   positioned elements (old-app tiles are position:relative, header/searchbar
+   are z-10+). Same order here: z-index 0, with .dashboard .tile relative.
+   The canvas keeps pointer-events auto and bg-particles.js attaches its
+   listeners to the canvas itself (old-app detectsOn:"canvas"), so ONLY
+   direct clicks on the canvas register — clicks on tiles/links/widgets land on
+   those elements (they paint above the canvas) and never reach it.
+   bg-particles.js sizes the backing store to the viewport and runs the
+   animation (old app: the tsparticles engine). */
+.bg-particles {
+    z-index: 0;
+    width: 100%;
+    height: 100%;
+}

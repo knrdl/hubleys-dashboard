@@ -1,0 +1,39 @@
+{{/* Stopwatch page (/stopwatch) — ported from the old app's
+     src/routes/clock/stopwatch/+page.svelte (ClockFace satellite mode). */}}
+
+{{define "stopwatch"}}{{template "head-open" .}}<title>{{.T "clock.stopwatch"}}</title><link rel="stylesheet" href="{{.RelBase}}static/css/stopwatch.min.css">{{template "head-close" .}}{{template "page-body-open" .}}{{template "stopwatch-content" .}}{{template "page-foot" .}}{{end}}
+
+{{define "stopwatch-content"}}
+<main class="clock-panel">
+    {{template "clock-tabs" .}}
+    <div class="clock-stopwatch" id="stopwatch-root">
+        <svg viewBox="0 0 100 100" width="300" height="300" class="clockface">
+            <g transform="translate(50 50)">
+                <circle cx="0" cy="0" r="42" class="clockface-base"/>
+                <g id="sw-satellite" hidden>
+                    <circle cx="-1.5" cy="-42" r="3" class="clockface-satellite"/>
+                </g>
+                <rect x="-1" y="37" width="2" height="2" class="clockface-tick"/>
+                <rect x="-1" y="-39" width="2" height="2" class="clockface-tick"/>
+                <rect x="37" y="-1" width="2" height="2" class="clockface-tick"/>
+                <rect x="-39" y="-1" width="2" height="2" class="clockface-tick"/>
+                <text id="sw-time" text-anchor="middle" dominant-baseline="middle" font-size="10" class="clockface-text">00:00.0</text>
+            </g>
+        </svg>
+        <div class="clock-btn-group" role="group">
+            <button type="button" id="sw-start" class="clock-btn clock-btn-start clock-btn-left"
+                    data-label-start="{{.T "clock.start"}}" data-label-restart="{{.T "clock.restart"}}">{{icon "play"}}<span id="sw-start-label">{{.T "clock.start"}}</span></button>
+            <button type="button" id="sw-pause" class="clock-btn clock-btn-pause clock-btn-left" hidden
+                    data-label-pause="{{.T "clock.pause"}}" data-label-continue="{{.T "clock.continue"}}">{{icon "pause"}}<span id="sw-pause-label">{{.T "clock.pause"}}</span></button>
+            <button type="button" id="sw-round" class="clock-btn clock-btn-round" disabled>{{icon "circle-notch"}}<span>{{.T "clock.round"}}</span></button>
+            <button type="button" id="sw-stop" class="clock-btn clock-btn-stop clock-btn-right" disabled>{{icon "stop"}}<span>{{.T "clock.stop"}}</span></button>
+        </div>
+        <div class="clock-rounds">
+            <table class="clock-rounds-table">
+                <tbody id="sw-rounds"></tbody>
+            </table>
+        </div>
+    </div>
+</main>
+<script src="static/js/stopwatch.min.js"></script>
+{{end}}

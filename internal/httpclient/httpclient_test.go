@@ -1,0 +1,162 @@
+package httpclient
+
+import (
+	"context"
+	"errors"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"hubleys/internal/httpclient/httpcache"
+)
+
+// decodeFunc is a trivial decode function for tests: reads the body as a
+// string.
+func decodeString(r io.Reader) (string, error) {
+	b, err := io.ReadAll(r)
+	return string(b), err
+}
+
+func newRequest(t *testing.T, url string) *http.Request {
+	t.Helper()
+	req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, url, nil)
+	if err != nil {
+		t.Fatalf("building request: %v", err)
+	}
+	return req
+}
+
+func TestFetchCachedSuccessAndCacheHit(t *testing.T) {
+	calls := 0
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		w.Write([]byte("payload"))
+	}))
+	defer server.Close()
+
+	cache := httpcache.New(time.Minute, 100)
+	req := newRequest(t, server.URL+"/data?x=1")
+
+	got, err := FetchCached(server.Client(), cache, req, 5*time.Second, decodeString)
+	if err != nil {
+		t.Fatalf("first fetch: %v", err)
+	}
+	if got != "payload" {
+		t.Errorf("result = %q, want %q", got, "payload")
+	}
+
+	got, err = FetchCached(server.Client(), cache, newRequest(t, server.URL+"/data?x=1"), 5*time.Second, decodeString)
+	if err != nil {
+		t.Fatalf("second fetch: %v", err)
+	}
+	if got != "payload" {
+		t.Errorf("cached result = %q, want %q", got, "payload")
+	}
+	if calls != 1 {
+		t.Errorf("server calls = %d, want 1 (cache should prevent the second)", calls)
+	}
+
+	if _, err := FetchCached(server.Client(), cache, newRequest(t, server.URL+"/data?x=2"), 5*time.Second, decodeString); err != nil {
+		t.Fatalf("third fetch: %v", err)
+	}
+	if calls != 2 {
+		t.Errorf("server calls = %d, want 2 (different URL must not hit the cache)", calls)
+	}
+}
+
+func TestFetchCachedStatusError(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusUnauthorized)
+	}))
+	defer server.Close()
+
+	_, err := FetchCached(server.Client(), httpcache.New(time.Minute, 100), newRequest(t, server.URL), 5*time.Second, decodeString)
+	var statusErr *StatusError
+	if !errors.As(err, &statusErr) {
+		t.Fatalf("error = %v, want *StatusError", err)
+	}
+	if statusErr.Code != http.StatusUnauthorized {
+		t.Errorf("StatusError.Code = %d, want 401", statusErr.Code)
+	}
+	if msg := statusErr.Error(); msg != "api returned status 401" {
+		t.Errorf("StatusError.Error() = %q, want %q", msg, "api returned status 401")
+	}
+}
+
+func TestFetchCachedTransportError(t *testing.T) {
+	// Cancelled context fails the request deterministically, before any
+	// network: http.Client.Do returns a *url.Error wrapping the context
+	// error. FetchCached must wrap it in *FetchError.
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://127.0.0.1:1/unreachable", nil)
+	if err != nil {
+		t.Fatalf("building request: %v", err)
+	}
+
+	_, err = FetchCached(http.DefaultClient, httpcache.New(time.Minute, 100), req, 5*time.Second, decodeString)
+	var fetchErr *FetchError
+	if !errors.As(err, &fetchErr) {
+		t.Fatalf("error = %v, want *FetchError", err)
+	}
+	if !errors.Is(err, context.Canceled) {
+		t.Errorf("FetchError should unwrap to the context error, got: %v", err)
+	}
+}
+
+func TestFetchCachedDecodeErrorPassthrough(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte("payload"))
+	}))
+	defer server.Close()
+
+	decodeErr := errors.New("decode failed")
+	_, err := FetchCached(server.Client(), httpcache.New(time.Minute, 100), newRequest(t, server.URL), 5*time.Second,
+		func(io.Reader) (string, error) { return "", decodeErr })
+	if !errors.Is(err, decodeErr) {
+		t.Errorf("error = %v, want the raw decode error (unwrapped)", err)
+	}
+	var fetchErr *FetchError
+	if errors.As(err, &fetchErr) {
+		t.Error("decode errors must not be wrapped in FetchError")
+	}
+}
+
+func TestFetchCachedTimeout(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		time.Sleep(300 * time.Millisecond)
+		w.Write([]byte("late"))
+	}))
+	defer server.Close()
+
+	start := time.Now()
+	_, err := FetchCached(server.Client(), httpcache.New(time.Minute, 100), newRequest(t, server.URL), 50*time.Millisecond, decodeString)
+	var fetchErr *FetchError
+	if !errors.As(err, &fetchErr) {
+		t.Fatalf("error = %v, want *FetchError on timeout", err)
+	}
+	if elapsed := time.Since(start); elapsed > 250*time.Millisecond {
+		t.Errorf("timeout took %v, want well under the server's 300ms sleep", elapsed)
+	}
+}
+
+// TestFetchErrorMessage documents the security-relevant property that
+// FetchError's message embeds the full request URL (which can contain
+// secrets like API keys). Callers must never echo it to clients — this
+// test exists so the property is explicit and guarded.
+func TestFetchErrorMessageEmbedsURL(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://example.com/data?appid=SECRET", nil)
+	if err != nil {
+		t.Fatalf("building request: %v", err)
+	}
+
+	_, err = FetchCached(http.DefaultClient, httpcache.New(time.Minute, 100), req, 5*time.Second, decodeString)
+	if err == nil || !strings.Contains(err.Error(), "appid=SECRET") {
+		t.Errorf("FetchError message should embed the request URL (callers must not echo it), got: %v", err)
+	}
+}

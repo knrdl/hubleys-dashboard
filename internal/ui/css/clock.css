@@ -1,0 +1,87 @@
+/* === Analog clock page (/clock) === */
+/* Ported from the old app's Tailwind classes (routes/clock/+page.svelte).
+   Shared panel/tabs/face-base styles live in clock-shared.css. */
+
+/* Rendering hint for the analog face: the browser default
+   (shape-rendering: auto) — geometricPrecision produced visible pixels
+   in some browsers. The stopwatch/timer faces keep geometricPrecision
+   (see clock-shared.css). */
+.clock-analog-face {
+    shape-rendering: auto;
+}
+
+.clock-analog {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1rem;
+    padding: 1rem 0;
+}
+
+.clock-analog-face {
+    color: var(--color-slate-900);
+}
+
+[data-theme="dark"] .clock-analog-face {
+    color: var(--color-slate-100);
+}
+
+.clock-analog-outline {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+}
+
+.clock-analog-markers line {
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+}
+
+.clock-hand-hour {
+    stroke: currentColor;
+    stroke-width: 3.5;
+    stroke-linecap: round;
+}
+
+.clock-hand-minute {
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+}
+
+.clock-hand-second {
+    stroke: var(--color-blue-600);
+    stroke-width: 1;
+    stroke-linecap: round;
+}
+
+.clock-analog-center {
+    fill: var(--color-blue-600);
+}
+
+.clock-datetime {
+    text-align: center;
+}
+
+.clock-date {
+    display: block; /* <time> is inline by default */
+    font-size: 1.125rem;
+    color: var(--color-slate-600);
+}
+
+[data-theme="dark"] .clock-date {
+    color: var(--color-slate-300);
+}
+
+.clock-time {
+    display: block; /* <time> is inline by default */
+    font-size: 2rem;
+    font-weight: 300;
+    font-variant-numeric: tabular-nums;
+    color: var(--color-slate-900);
+}
+
+[data-theme="dark"] .clock-time {
+    color: var(--color-slate-100);
+}

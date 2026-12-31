@@ -1,0 +1,12 @@
+{{/* Tab navigation shared by all clock pages (/clock, /stopwatch, /timer).
+     Old app: routes/clock/+layout.svelte nav + ul. */}}
+
+{{define "clock-tabs"}}
+<nav>
+<ul class="clock-tabs">
+    <li><a href="clock" class="clock-tab"{{if eq .ActiveTab "clock"}} aria-current="page"{{end}}>{{icon "clock"}}<span>{{.T "clock.clock"}}</span></a></li>
+    <li><a href="stopwatch" class="clock-tab"{{if eq .ActiveTab "stopwatch"}} aria-current="page"{{end}}>{{icon "stopwatch-20"}}<span>{{.T "clock.stopwatch"}}</span></a></li>
+    <li><a href="timer" class="clock-tab"{{if eq .ActiveTab "timer"}} aria-current="page"{{end}}>{{icon "hourglass"}}<span>{{.T "clock.timer"}}</span></a></li>
+</ul>
+</nav>
+{{end}}

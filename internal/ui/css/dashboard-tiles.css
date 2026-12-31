@@ -1,0 +1,128 @@
+/* === Dashboard tiles (matches Tile.svelte) === */
+
+/* Tile card (matches Tile.svelte) */
+/*
+ * m-2 flex flex-col justify-center rounded-md
+ * bg-linear-to-br from-gray-700/90 via-slate-600/90 to-zinc-700/90
+ * p-1 no-underline shadow-md
+ * transition-transform ease-in-out
+ * hover:scale-110 hover:bg-linear-to-tr
+ * hover:from-teal-600/90 hover:via-sky-700/90 hover:to-indigo-700/90
+ */
+
+.dashboard .tile {
+    --tile-height: 90px;
+    --tile-width: calc(var(--tile-height) * 1.618);
+    width: var(--tile-width);
+    height: var(--tile-height);
+    margin: 0.5rem; /* m-2 */
+    /* old app Tile.svelte has `relative`: keeps the clickable tile above the
+       z-index 0 particles canvas (see css/background.css) */
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    border-radius: 0.375rem; /* rounded-md */
+    background: linear-gradient(to bottom right, /* bg-linear-to-br */
+        rgba(55, 65, 81, 0.9),    /* from-gray-700/90 */
+        rgba(71, 85, 105, 0.9),   /* via-slate-600/90 */
+        rgba(63, 63, 70, 0.9));   /* to-zinc-700/90 */
+    padding: 0.25rem; /* p-1 */
+    text-decoration: none; /* no-underline */
+    border: none; /* menu tiles are <button> elements — reset UA border */
+    font: inherit; /* buttons don't inherit font by default */
+    box-shadow: /* shadow-md */
+        0 4px 6px -1px rgba(0, 0, 0, 0.1),
+        0 2px 4px -2px rgba(0, 0, 0, 0.1);
+    transition: transform 150ms cubic-bezier(0.4, 0, 0.2, 1); /* transition-transform ease-in-out */
+}
+
+.dashboard .tile:hover {
+    transform: scale(1.1); /* hover:scale-110 */
+    background: linear-gradient(to top right, /* hover:bg-linear-to-tr */
+        rgba(13, 148, 136, 0.9),   /* hover:from-teal-600/90 */
+        rgba(3, 105, 161, 0.9),    /* hover:via-sky-700/90 */
+        rgba(67, 56, 202, 0.9));   /* hover:to-indigo-700/90 */
+}
+
+/* Tile icon: flex h-12 items-center justify-center overflow-hidden text-4xl text-stone-200 */
+
+.dashboard .tile-icon {
+    display: flex;
+    height: 3rem; /* h-12 */
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    font-size: 2.25rem; /* text-4xl */
+    line-height: 2.5rem;
+    color: var(--color-stone-200); /* text-stone-200 */
+}
+
+.dashboard .tile-icon img {
+    max-height: 100%; /* max-h-full */
+    max-width: 100%;  /* max-w-full */
+}
+
+/* Tile title: mt-1 overflow-hidden text-center leading-5 text-slate-300 */
+
+.dashboard .tile-title {
+    margin-top: 0.25rem; /* mt-1 */
+    overflow: hidden;
+    text-align: center;
+    line-height: 1.25rem; /* leading-5 */
+    font-size: 1rem;
+    font-weight: 400;
+    color: var(--color-slate-300); /* text-slate-300 */
+}
+
+/* Tile subtitle: overflow-hidden text-center text-xs text-slate-300 */
+
+.dashboard .tile-subtitle {
+    overflow: hidden;
+    text-align: center;
+    font-size: 0.75rem; /* text-xs */
+    line-height: 1rem;
+    font-weight: 400;
+    color: var(--color-slate-300); /* text-slate-300 */
+}
+
+/* Menu tile variant */
+.dashboard .tile-menu {
+    cursor: pointer;
+}
+
+/* Menu tile icon grid (old app Tile.svelte: inline-grid gap-1 text-xl,
+   grid-cols-2 when more than 1 sub-tile, grid-rows-2 when more than 2;
+   cells flex justify-center with the last even-indexed cell col-span-2;
+   icon box flex h-6 w-6 items-center justify-center). Rendered when a menu
+   tile has no logo/emoji of its own and any of the first four sub-tiles
+   has one — see tile.html tile-body and Menu.HasIconTiles/GridCellWide. */
+.dashboard .tile-icon-grid {
+    display: inline-grid;
+    gap: 0.25rem; /* gap-1 */
+    font-size: 1.25rem; /* text-xl — emoji size inside the cells */
+}
+.dashboard .tile-icon-grid-cols {
+    grid-template-columns: repeat(2, minmax(0, 1fr)); /* grid-cols-2 */
+}
+.dashboard .tile-icon-grid-rows {
+    grid-template-rows: repeat(2, minmax(0, 1fr)); /* grid-rows-2 */
+}
+.dashboard .tile-icon-grid-cell {
+    display: flex;
+    justify-content: center;
+}
+.dashboard .tile-icon-grid-cell-wide {
+    grid-column: span 2; /* col-span-2 */
+}
+.dashboard .tile-icon-grid-icon {
+    display: flex;
+    height: 1.5rem; /* h-6 */
+    width: 1.5rem; /* w-6 */
+    align-items: center;
+    justify-content: center;
+}
+.dashboard .tile-icon-grid-icon img {
+    max-height: 100%; /* max-h-full */
+    max-width: 100%; /* max-w-full */
+}

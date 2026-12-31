@@ -1,0 +1,177 @@
+/* Calendar page (/calendar) and dashboard widget. Ported from the old
+   app's routes/calendar/+page.svelte, Widget.svelte and CalendarList.svelte
+   (Tailwind classes mapped in comments, per AGENTS.md porting rules). */
+
+/* Page card: z-10 max-w-xl rounded-lg border border-gray-200 bg-slate-100
+   px-6 py-3 shadow-md dark:border-gray-700 dark:bg-gray-800 */
+.calendar-page {
+    z-index: 10;
+    width: 100%;
+    display: flex;
+    justify-content: center;
+    padding: 0.75rem;
+}
+.calendar-card {
+    width: 100%;
+    max-width: 36rem; /* max-w-xl */
+    border-radius: 0.5rem; /* rounded-lg */
+    border: 1px solid var(--color-gray-200);
+    background: var(--color-slate-100);
+    padding: 0.75rem 1.5rem; /* py-3 px-6 */
+    box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1); /* shadow-md */
+}
+[data-theme="dark"] .calendar-card {
+    border-color: var(--color-gray-700);
+    background: var(--color-gray-800);
+}
+
+/* Dashboard widget wrapper: group z-10 rounded-md bg-gray-100/80 pt-1 pr-2
+   pb-1 pl-3 text-gray-900 select-none hover:bg-gray-200
+   dark:bg-gray-700/90 dark:text-gray-100 dark:hover:bg-gray-700 */
+.calendar-section {
+    margin-top: 0.75rem; /* mt-3 */
+    display: flex;
+    justify-content: center;
+}
+.calendar-widget {
+    z-index: 10;
+    display: block;
+    border-radius: 0.375rem; /* rounded-md */
+    background: rgb(243 244 246 / 0.8); /* bg-gray-100/80 */
+    padding: 0.25rem 0.5rem 0.25rem 0.75rem; /* pt-1 pr-2 pb-1 pl-3 */
+    color: var(--color-gray-900);
+    text-decoration: none;
+    user-select: none;
+}
+.calendar-widget:hover {
+    background: var(--color-gray-200);
+}
+[data-theme="dark"] .calendar-widget {
+    background: rgb(55 65 81 / 0.9); /* dark:bg-gray-700/90 */
+    color: #f9fafb; /* dark:text-gray-100 */
+}
+[data-theme="dark"] .calendar-widget:hover {
+    background: var(--color-gray-700);
+}
+.calendar-loading {
+    font-size: 1.5rem;
+    line-height: 2rem;
+}
+
+/* Error indicator: mb-1 flex items-center gap-1 (page: text-red-500,
+   widget: text-orange-500) */
+.calendar-error {
+    margin-bottom: 0.25rem; /* mb-1 */
+    display: flex;
+    align-items: center;
+    gap: 0.25rem; /* gap-1 */
+    color: var(--color-amber-500); /* widget: text-orange-500 */
+}
+.calendar-card .calendar-error {
+    color: var(--color-red-500); /* page: text-red-500 */
+}
+
+/* Empty state: mb-1 flex items-center gap-1 text-teal-400 */
+.calendar-empty {
+    margin-bottom: 0.25rem;
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    color: #2dd4bf; /* text-teal-400 */
+}
+
+/* Entry list: relative border-l-2 border-gray-200 group-hover:border-gray-300
+   dark:border-gray-700 dark:group-hover:border-gray-500 */
+.calendar-list {
+    position: relative;
+    border-left: 2px solid var(--color-gray-200);
+}
+.calendar-widget:hover .calendar-list {
+    border-left-color: var(--color-gray-300);
+}
+[data-theme="dark"] .calendar-list {
+    border-left-color: var(--color-gray-700);
+}
+[data-theme="dark"] .calendar-widget:hover .calendar-list {
+    border-left-color: var(--color-gray-500);
+}
+
+/* Entry: ml-4 (non-compact also mb-3, first:pt-4, last:pb-4) */
+.calendar-entry {
+    position: relative;
+    margin-left: 1rem; /* ml-4 */
+}
+.calendar-list:not(.calendar-list-compact) .calendar-entry {
+    margin-bottom: 0.75rem; /* mb-3 */
+}
+.calendar-list:not(.calendar-list-compact) .calendar-entry:first-child {
+    padding-top: 1rem; /* first:pt-4 */
+}
+.calendar-list:not(.calendar-list-compact) .calendar-entry:last-child {
+    padding-bottom: 1rem; /* last:pb-4 */
+}
+
+/* Timeline dot: absolute -left-[7px] mt-1.5 h-3 w-3 rounded-full
+   border border-white dark:border-gray-500, bg-blue-500 when today
+   (js/calendar.js toggles .calendar-dot-today), else bg-gray-200
+   dark:bg-gray-700 */
+.calendar-dot {
+    position: absolute;
+    left: -7px;
+    margin-top: 0.375rem; /* mt-1.5 */
+    width: 0.75rem; /* h-3 */
+    height: 0.75rem; /* w-3 */
+    border-radius: 9999px; /* rounded-full */
+    border: 1px solid var(--color-white);
+    background: var(--color-gray-200);
+}
+[data-theme="dark"] .calendar-dot {
+    border-color: var(--color-gray-500);
+    background: var(--color-gray-700);
+}
+.calendar-dot-today {
+    background: var(--color-blue-500) !important; /* bg-blue-500, beats dark rule */
+}
+
+/* Timestamp: mb-1 text-sm leading-none font-normal text-gray-500 +
+   font-variant-caps: petite-caps (CalendarList.svelte style block) */
+.calendar-time {
+    display: block;
+    margin-bottom: 0.25rem; /* mb-1 */
+    font-size: 0.875rem; /* text-sm */
+    line-height: 1rem; /* leading-none */
+    font-weight: 400; /* font-normal */
+    color: var(--color-gray-500);
+    font-variant-caps: petite-caps;
+}
+
+/* Summary: text-base text-gray-600 dark:text-gray-400,
+   font-semibold when not compact */
+.calendar-summary {
+    font-size: 1rem; /* text-base */
+    color: var(--color-gray-600);
+}
+[data-theme="dark"] .calendar-summary {
+    color: var(--color-gray-400);
+}
+.calendar-list:not(.calendar-list-compact) .calendar-summary {
+    font-weight: 600; /* font-semibold */
+}
+
+/* Location (full mode only): ml-2 inline-flex items-start gap-1
+   text-gray-500 dark:text-gray-400 */
+.calendar-location {
+    margin-left: 0.5rem; /* ml-2 */
+    display: inline-flex;
+    align-items: flex-start;
+    gap: 0.25rem; /* gap-1 */
+    color: var(--color-gray-500);
+}
+[data-theme="dark"] .calendar-location {
+    color: var(--color-gray-400);
+}
+
+/* Description (full mode only): text-gray-500 */
+.calendar-description {
+    color: var(--color-gray-500);
+}

@@ -18,7 +18,7 @@ So you run a bunch of self-hosted services for multiple users but are tired of h
 ## Quick Demo
 
 ```shell
-docker run -it --rm -e SINGLE_USER_MODE=1 -e ORIGIN=http://localhost:3000 -p127.0.0.1:3000:3000 ghcr.io/knrdl/hubleys-dashboard:edge
+docker run -it --rm -e SINGLE_USER_MODE=1 -p127.0.0.1:3000:3000 ghcr.io/knrdl/hubleys-dashboard:edge
 ```
 
 > Weather and unsplash backgrounds won't work in demo.

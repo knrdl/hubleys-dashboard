@@ -1,0 +1,12 @@
+{
+  "not-configured": "Weather service is not configured",
+  "feelslike": "feels like",
+  "gust": "gust",
+  "humidity": "humidity",
+  "temperature": "temperature",
+  "visibility": "visibility",
+  "pressure": "pressure",
+  "wind": "wind",
+  "metric": "metric",
+  "imperial": "imperial"
+}

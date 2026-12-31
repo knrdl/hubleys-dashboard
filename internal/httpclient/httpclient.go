@@ -1,0 +1,73 @@
+package httpclient
+
+import (
+	"context"
+	"fmt"
+	"io"
+	"net/http"
+	"time"
+
+	"hubleys/internal/httpclient/httpcache"
+)
+
+// StatusError indicates the upstream server responded with a non-200 status code.
+type StatusError struct {
+	Code int
+}
+
+func (e *StatusError) Error() string {
+	return fmt.Sprintf("api returned status %d", e.Code)
+}
+
+// FetchError indicates a transport-level failure (network error, timeout, etc.).
+type FetchError struct {
+	Err error
+}
+
+func (e *FetchError) Error() string {
+	return fmt.Sprintf("fetching: %v", e.Err)
+}
+
+func (e *FetchError) Unwrap() error {
+	return e.Err
+}
+
+// FetchCached is the generic HTTP fetch pipeline: cache check → request with
+// timeout → status check → decode → cache store.
+//
+// The request URL serves as the cache key; request headers are preserved.
+// The decode function handles JSON unmarshaling, validation, and
+// transformation to the result type T.
+//
+// Errors: *StatusError for non-200 upstream responses, *FetchError for
+// transport failures; decode errors pass through unwrapped.
+func FetchCached[T any](httpClient *http.Client, cache *httpcache.Cache, req *http.Request, timeout time.Duration, decode func(io.Reader) (T, error)) (T, error) {
+	cacheKey := req.URL.String()
+	if cached, ok := cache.Get(cacheKey); ok {
+		return cached.(T), nil
+	}
+
+	reqCtx, cancel := context.WithTimeout(req.Context(), timeout)
+	defer cancel()
+
+	res, err := httpClient.Do(req.WithContext(reqCtx))
+	if err != nil {
+		var zero T
+		return zero, &FetchError{Err: err}
+	}
+	defer res.Body.Close()
+
+	if res.StatusCode != http.StatusOK {
+		var zero T
+		return zero, &StatusError{Code: res.StatusCode}
+	}
+
+	result, err := decode(res.Body)
+	if err != nil {
+		var zero T
+		return zero, err
+	}
+
+	cache.Set(cacheKey, result)
+	return result, nil
+}

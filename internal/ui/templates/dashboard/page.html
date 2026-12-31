@@ -1,0 +1,105 @@
+{{define "dashboard"}}{{template "head-open" .}}<title>{{.T "common.home"}}</title><link rel="stylesheet" href="{{.RelBase}}static/css/dashboard.min.css">{{if .ShowCalendar}}<link rel="stylesheet" href="{{.RelBase}}static/css/calendar.min.css">{{end}}{{template "head-close" .}}{{template "page-body-open" .}}{{template "dashboard-content" .}}{{template "page-foot" .}}{{end}}
+
+{{/* Layout/position come from the user config:
+     - layout "center" adds max-w-screen-lg to each section; anything else
+       (incl. "wide" or unset) renders full-width sections.
+     - position "top" (or unset): tiles wrapper sits below the searchbar
+       (mt-6). "bottom": the wrapper grows and place-content-end pushes the
+       tiles to the viewport bottom. "split": main becomes the scroll
+       container (relative, overflow-y-scroll, pt-15vh) with a down button
+       on the first screen; the tiles wrapper is absolutely positioned one
+       viewport below (top-100vh) with an up button.
+     The scroll buttons render hidden and are revealed by dashboard.js once
+     wired (progressive enhancement — without JS they stay hidden). */}}
+{{define "dashboard-content"}}
+<main class="dashboard{{if eq .Settings.Tiles.Position "split"}} dashboard-split{{end}}">
+    {{if .SearchEngines}}
+    {{$e0 := index .SearchEngines 0}}
+    <section class="searchbar-section">
+        <form method="get" id="searchbar-form" class="searchbar-form"
+              action="{{$e0.SearchURL}}" target="{{$e0.HTMLTarget}}" rel="noopener noreferrer"
+              {{- if eq (len .SearchEngines) 1}}
+              data-search-url="{{$e0.SearchURL}}"
+              data-search-parameter="{{$e0.SearchParam}}"
+              data-autocomplete-url="{{$e0.AutocompleteURL}}"
+              data-filter-dashboard="{{$e0.FilterDashboard}}"
+              data-target="{{$e0.HTMLTarget}}"
+              {{- end}}>
+            <div class="searchbar-group" id="searchbar-group">
+                {{if gt (len .SearchEngines) 1}}
+                <select id="searchbar-engine" class="searchbar-select">
+                    {{range .SearchEngines}}<option value="{{.SearchURL}}"
+                            data-search-parameter="{{.SearchParam}}"
+                            data-autocomplete-url="{{.AutocompleteURL}}"
+                            data-filter-dashboard="{{.FilterDashboard}}"
+                            data-target="{{.HTMLTarget}}">{{.Title}}</option>{{end}}
+                </select>
+                {{end}}
+                <div class="searchbar-inputwrap{{if eq (len .SearchEngines) 1}} searchbar-single{{end}}">
+                    <datalist id="searchboxAutocomplete"></datalist>
+                    <span id="searchbar-hidden">{{range $e0.QueryParams}}<input type="hidden" name="{{index . 0}}" value="{{index . 1}}">{{end}}</span>
+                    <input type="search" id="searchbar-input"
+                           class="searchbar-input{{if eq (len .SearchEngines) 1}} searchbar-single{{else}} searchbar-with-select{{end}}"
+                           name="{{$e0.SearchParam}}"
+                           placeholder="{{if gt (len .SearchEngines) 1}}{{.T "dashboard.search.placeholder"}}{{else}}{{$e0.Title}}{{end}}"
+                           required list="searchboxAutocomplete">
+                    <button type="submit" id="searchbar-submit" class="searchbar-submit"{{if not $e0.SearchURL}} hidden{{end}}>{{icon "magnifying-glass"}}<span class="sr-only">search</span></button>
+                </div>
+            </div>
+        </form>
+    </section>
+    {{end}}
+    {{/* Calendar widget (old app: +page.svelte's CalendarWidget section, wrapped
+         in a link to /calendar). When the failfast server-side query did not
+         answer in time, a placeholder renders and js/calendar.js fetches the
+         rendered fragment from /calendar/widget.html and swaps it in — the
+         same pattern as the weather widget. */}}
+    {{if .ShowCalendar}}
+    <section class="calendar-section">
+        {{if .Calendar}}{{template "calendar-widget" .Calendar}}{{else}}<a href="{{.RelBase}}calendar" class="calendar-widget group" id="calendar-widget"><span class="calendar-loading">{{icon "calendar-check"}}</span></a>{{end}}
+    </section>
+    {{end}}
+    {{if .Messages}}
+    <section class="messages-section">
+        {{range .Messages}}
+        <article class="message">
+            <button type="button" class="message-close" title="{{$.T "common.close"}}">{{icon "xmark"}}</button>
+            {{.HTML}}
+        </article>
+        {{end}}
+    </section>
+    {{end}}
+    {{if eq .Settings.Tiles.Position "split"}}
+    <section class="scroll-down-section">
+        <button type="button" class="scroll-button" data-scroll="down"
+                title="{{.T "dashboard.scroll-down"}}" hidden>{{icon "angle-down"}}<span class="sr-only">{{.T "dashboard.scroll-down"}}</span></button>
+    </section>
+    {{end}}
+    <div class="tiles-wrapper{{if eq .Settings.Tiles.Position "bottom"}} tiles-wrapper-bottom{{end}}{{if eq .Settings.Tiles.Position "split"}} tiles-wrapper-split{{end}}">
+        {{if eq .Settings.Tiles.Position "split"}}
+        <section class="scroll-up-section">
+            <button type="button" class="scroll-button" data-scroll="up"
+                    title="{{.T "dashboard.scroll-up"}}" hidden>{{icon "angle-up"}}<span class="sr-only">{{.T "dashboard.scroll-up"}}</span></button>
+        </section>
+        {{end}}
+        {{range .Sections}}
+        <section class="section{{if eq $.Settings.Tiles.Layout "center"}} section-center{{end}}">
+            {{if or .Title .Subtitle}}
+            <header class="section-header">
+                {{if .Title}}<h2>{{.Title}}</h2>{{end}}
+                {{if .Subtitle}}<h3>{{.Subtitle}}</h3>{{end}}
+            </header>
+            {{end}}
+            <div class="tiles">
+                {{- range .Tiles}}{{template "tile" ($.TileCtx .)}}{{end}}
+            </div>
+        </section>
+        {{else}}
+        <p class="empty">{{.T "dashboard.no-sections"}}</p>
+        {{end}}
+    </div>
+</main>
+
+<script src="static/js/dashboard.min.js"></script>
+{{if .ShowCalendar}}<script src="static/js/calendar.min.js"></script>{{end}}
+{{end}}

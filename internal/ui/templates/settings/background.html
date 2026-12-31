@@ -1,0 +1,165 @@
+{{/* Background settings page (/settings/background), ported from the old
+     app's src/routes/settings/background/+page.svelte — layout copied
+     exactly (per user request): bordered mode box with divided grow
+     columns and bottom-border active labels, p-3 detail panel with inline
+     label+input rows, effects row with preview cards, particle hexagon
+     thumbnails, right-aligned save button.
+
+     Port mechanisms that differ from the old app:
+     - Conditional sections are switched by CSS :has() on the checked
+       radio — browsers without :has() see all sections; the server reads
+       only the checked mode's fields (same pattern as the weather page).
+     - Visually hidden radios use the clip pattern instead of the hidden
+       attribute, keeping them keyboard-focusable (visually identical).
+     - The file input keeps an explicit accept list matching the
+       server-side validation.
+     - Reddit provider removed (user request). The unsplash provider radio
+       renders only when UNSPLASH_API_KEY is set in envCfg, and the random
+       mode column stays visible but disabled (dimmed label, disabled
+       radio) when neither unsplash nor local wallpapers are available —
+       a saved random mode then falls back to triangles server-side.
+     Shared defines (settings-nav, settings-message) live in shared.html. */}}
+
+{{define "settings-background"}}{{template "settings-head" .}}{{template "settings-background-content" .}}{{template "page-foot" .}}{{end}}
+
+{{define "settings-background-content"}}
+{{$randomAvailable := or .BgHasUnsplash .BgHasLocalWallpapers}}
+<main class="settings-panel settings">
+    {{template "settings-nav" .}}
+    {{if .Message}}{{template "settings-message" .Message}}{{end}}
+    <form method="POST" action="./{{.ActiveTab}}" class="settings-form settings-bg-form" enctype="multipart/form-data">
+        <h2 class="settings-bg-header">{{.T "settings.bg.image"}}</h2>
+        <section class="settings-bg-section">
+            <div class="settings-bg-modebox">
+                <fieldset class="settings-bg-modefields">
+                    <label class="settings-bg-modelabel">
+                        <span class="settings-bg-playicon">{{icon "play"}}</span>
+                        <input type="radio" name="background" value="triangles" id="bg-mode-triangles" class="settings-hidden"{{if eq .BgMode "triangles"}} checked{{end}}>
+                        <span>{{.T "settings.bg.just-triangles"}}</span>
+                    </label>
+                    <div class="settings-bg-modecol">
+                        <label class="settings-bg-modelabel">
+                            {{icon "panorama"}}
+                            <input type="radio" name="background" value="static" id="bg-mode-static" class="settings-hidden"{{if eq .BgMode "static"}} checked{{end}}>
+                            <span>{{.T "settings.bg.image-static"}}</span>
+                        </label>
+                        <div class="settings-bg-subpanel settings-bg-sub-static">
+                            <label class="settings-radio">
+                                <input type="radio" name="static-source" value="upload" id="bg-source-upload"{{if eq .BgStaticSource "upload"}} checked{{end}}>
+                                <span>{{.T "settings.bg.from-upload"}}</span>
+                            </label>
+                            <label class="settings-radio">
+                                <input type="radio" name="static-source" value="web" id="bg-source-web"{{if eq .BgStaticSource "web"}} checked{{end}}>
+                                <span>{{.T "settings.bg.from-web"}}</span>
+                            </label>
+                        </div>
+                    </div>
+                    <div class="settings-bg-modecol">
+                        <label class="settings-bg-modelabel{{if not $randomAvailable}} settings-bg-modelabel-disabled{{end}}">
+                            {{icon "icons"}}
+                            <input type="radio" name="background" value="random" id="bg-mode-random" class="settings-hidden"{{if eq .BgMode "random"}} checked{{end}}{{if not $randomAvailable}} disabled{{end}}>
+                            <span>{{.T "settings.bg.image-random"}}</span>
+                        </label>
+                        {{if $randomAvailable}}
+                        <div class="settings-bg-subpanel settings-bg-sub-random">
+                            {{if .BgHasUnsplash}}
+                            <label class="settings-radio">
+                                <input type="radio" name="random-provider" value="unsplash" id="bg-provider-unsplash"{{if eq .BgRandomProvider "unsplash"}} checked{{end}}>
+                                <span>{{.T "settings.bg.unsplash-provider"}}</span>
+                            </label>
+                            {{end}}
+                            {{if .BgHasLocalWallpapers}}
+                            <label class="settings-radio">
+                                <input type="radio" name="random-provider" value="local" id="bg-provider-local"{{if eq .BgRandomProvider "local"}} checked{{end}}>
+                                <span>{{.T "settings.bg.local-provider"}}</span>
+                            </label>
+                            {{end}}
+                        </div>
+                        {{end}}
+                    </div>
+                </fieldset>
+                <div class="settings-bg-panel">
+                    <div class="settings-bg-uploadrow">
+                        {{if .BgHasUpload}}
+                        <a href="{{.RelBase}}background/{{.BgUploadURL}}" target="_blank" rel="noopener noreferrer" class="settings-bg-iconbutton">{{icon "arrow-up-right-from-square"}}<span>{{.T "settings.bg.show-current"}}</span></a>
+                        {{else}}
+                        <div></div>
+                        {{end}}
+                        <label class="settings-bg-file">
+                            <span>{{.T "settings.bg.upload-new"}}</span>
+                            <input type="file" name="bgImg" accept="image/png,image/jpeg,image/gif,image/webp,image/avif">
+                        </label>
+                    </div>
+                    <label class="settings-bg-inlinerow settings-bg-webrow">
+                        <span>{{.T "settings.bg.image-url"}}</span>
+                        <input type="url" name="web-url" value="{{.BgWebURL}}" placeholder="{{.T "settings.bg.image-url-placeholder"}}">
+                    </label>
+                    <label class="settings-bg-inlinerow settings-bg-queryrow">
+                        <span>{{.T "settings.bg.query"}}</span>
+                        <input type="text" name="unsplash-query" value="{{.BgUnsplashQuery}}" placeholder="{{.T "settings.bg.query-placeholder"}}">
+                    </label>
+                    <label class="settings-bg-inlinerow settings-bg-durationrow">
+                        <span>{{.T "settings.bg.change-every"}}</span>
+                        <select name="duration">
+                            <option value="0"{{if eq .BgDuration 0}} selected{{end}}>{{.T "settings.bg.duration-never"}}</option>
+                            <option value="600"{{if eq .BgDuration 600}} selected{{end}}>10m</option>
+                            <option value="1800"{{if eq .BgDuration 1800}} selected{{end}}>30m</option>
+                            <option value="3600"{{if eq .BgDuration 3600}} selected{{end}}>1h</option>
+                            <option value="21600"{{if eq .BgDuration 21600}} selected{{end}}>6h</option>
+                            <option value="43200"{{if eq .BgDuration 43200}} selected{{end}}>12h</option>
+                            <option value="86400"{{if eq .BgDuration 86400}} selected{{end}}>24h</option>
+                        </select>
+                    </label>
+                    {{if eq .BgMode "random"}}
+                    <div class="settings-bg-shufflerow">
+                        <button type="button" id="bg-shuffle" class="settings-bg-iconbutton" hidden>{{icon "rotate"}}<span>{{.T "settings.bg.shuffle"}}</span></button>
+                        <a id="bg-download" class="settings-bg-iconbutton" target="_blank" rel="noopener noreferrer" hidden>{{icon "download"}}<span>{{.T "settings.bg.download"}}</span></a>
+                    </div>
+                    {{end}}
+                </div>
+            </div>
+        </section>
+
+        <h2 class="settings-bg-header">{{.T "settings.bg.effects"}}</h2>
+        <section class="settings-bg-section">
+            <div class="settings-bg-effectsrow">
+                <fieldset class="settings-bg-effectsgroup">
+                    <label class="settings-bg-effect">
+                        <div class="settings-bg-effect-label"><input type="radio" name="blur" value="false"{{if eq .BgBlur "false"}} checked{{end}}>{{.T "settings.bg.no-blur"}}</div>
+                        <div class="settings-bg-preview settings-bg-preview-none"></div>
+                    </label>
+                    <label class="settings-bg-effect">
+                        <div class="settings-bg-effect-label"><input type="radio" name="blur" value="dark"{{if eq .BgBlur "dark"}} checked{{end}}>{{.T "settings.bg.dark-blur"}}</div>
+                        <div class="settings-bg-preview settings-bg-preview-dark"></div>
+                    </label>
+                    <label class="settings-bg-effect">
+                        <div class="settings-bg-effect-label"><input type="radio" name="blur" value="light"{{if eq .BgBlur "light"}} checked{{end}}>{{.T "settings.bg.light-blur"}}</div>
+                        <div class="settings-bg-preview settings-bg-preview-light"></div>
+                    </label>
+                </fieldset>
+                <label class="settings-bg-effect settings-bg-dots">
+                    <div class="settings-bg-effect-label"><input type="checkbox" name="dots"{{if .BgDots}} checked{{end}}>{{.T "settings.bg.dot-matrix"}}</div>
+                    <div class="settings-bg-preview settings-bg-preview-dots"></div>
+                </label>
+            </div>
+        </section>
+
+        <h2 class="settings-bg-header">{{.T "settings.bg.particles"}}</h2>
+        <section class="settings-bg-section-plain">
+            <fieldset class="settings-bg-particles">
+                {{range .BgParticleList}}
+                <label class="settings-bg-particle">
+                    <input type="radio" name="particles" value="{{.}}" class="settings-hidden"{{if eq . $.BgParticles}} checked{{end}}>
+                    <span class="settings-bg-particle-mask{{if eq . ""}} settings-bg-particle-mask-none{{end}}">{{if ne . ""}}<img src="{{$.RelBase}}static/img/particles/{{.}}.png" alt="">{{end}}</span>
+                    <span>{{$.T (printf "settings.bg.particleslist.%s" .)}}</span>
+                </label>
+                {{end}}
+            </fieldset>
+        </section>
+
+        <div class="settings-actions">
+            <button type="submit" class="settings-save">{{icon "floppy-disk"}}<span>{{.T "common.save"}}</span></button>
+        </div>
+    </form>
+</main>
+{{end}}
