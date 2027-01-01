@@ -1,5 +1,7 @@
 # Hubleys
 
+[![Coverage Status](https://coveralls.io/repos/github/knrdl/hubleys-dashboard/badge.svg?branch=main)](https://coveralls.io/github/knrdl/hubleys-dashboard?branch=main)
+
 ## Hubleys - Brave New Dashboard
 
 So you run a bunch of self-hosted services for multiple users but are tired of handing out links? No problem, Hubleys got you covered.

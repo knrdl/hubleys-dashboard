@@ -36,11 +36,12 @@ jobs:
       - name: Run tests with race detector
         run: go test -race -coverprofile=coverage.out -covermode=atomic ./...
 
-      - name: Upload coverage to Codecov
-        uses: codecov/codecov-action@v5
+      - name: Upload coverage to Coveralls
+        uses: coverallsapp/github-action@v2
         with:
           files: ./coverage.out
-          fail_ci_if_error: true
+          format: golang
+          fail-on-error: true
 
       - name: Run go vet
         run: go vet ./...
