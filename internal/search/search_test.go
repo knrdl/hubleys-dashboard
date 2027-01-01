@@ -12,7 +12,6 @@ import (
 
 	"hubleys/internal/envconfig"
 	"hubleys/internal/httpclient"
-	"hubleys/internal/httpclient/httpcache"
 	"hubleys/internal/sysconfig"
 	"hubleys/internal/user"
 )
@@ -59,7 +58,7 @@ func setupMux(handler http.HandlerFunc) http.Handler {
 
 func TestHandler_MissingParams(t *testing.T) {
 	sysSrv := sysconfig.NewServer(testSysconfig())
-	h := setupMux(Handler(sysSrv, httpcache.New(5*time.Minute, 0), nil))
+	h := setupMux(Handler(sysSrv, nil))
 
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodGet, "/search/autocomplete", nil)
@@ -80,7 +79,7 @@ func TestHandler_MissingParams(t *testing.T) {
 
 func TestHandler_SSRFProtection(t *testing.T) {
 	sysSrv := sysconfig.NewServer(testSysconfig())
-	h := setupMux(Handler(sysSrv, httpcache.New(5*time.Minute, 0), nil))
+	h := setupMux(Handler(sysSrv, nil))
 
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodGet, "/search/autocomplete?autocomplete_url=https://evil.example.com/steal&query=test", nil)
@@ -93,7 +92,7 @@ func TestHandler_SSRFProtection(t *testing.T) {
 
 func TestHandler_EngineNotAllowedForUser(t *testing.T) {
 	sysSrv := sysconfig.NewServer(testSysconfig())
-	h := setupMux(Handler(sysSrv, httpcache.New(5*time.Minute, 0), nil))
+	h := setupMux(Handler(sysSrv, nil))
 
 	// AdminOnly engine requires group:admins, alice is not admin
 	rec := httptest.NewRecorder()
@@ -108,7 +107,7 @@ func TestHandler_EngineNotAllowedForUser(t *testing.T) {
 
 func TestHandler_EngineDisabled(t *testing.T) {
 	sysSrv := sysconfig.NewServer(testSysconfig())
-	h := setupMux(Handler(sysSrv, httpcache.New(5*time.Minute, 0), nil))
+	h := setupMux(Handler(sysSrv, nil))
 
 	// NoAuth engine has allow: false
 	rec := httptest.NewRecorder()
@@ -132,7 +131,7 @@ func TestHandler_AdminCanUseAdminEngine(t *testing.T) {
 	cfg.SearchEngines[1].AutocompleteURL = mockServer.URL
 	sysSrv := sysconfig.NewServer(cfg)
 
-	h := setupMux(Handler(sysSrv, httpcache.New(5*time.Minute, 0), mockServer.Client()))
+	h := setupMux(Handler(sysSrv, mockServer.Client()))
 
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodGet, "/search/autocomplete?autocomplete_url="+mockServer.URL+"&query=test", nil)
@@ -159,7 +158,7 @@ func TestHandler_DuckDuckGoFormat(t *testing.T) {
 	cfg.SearchEngines[0].AutocompleteURL = mockServer.URL
 	sysSrv := sysconfig.NewServer(cfg)
 
-	h := setupMux(Handler(sysSrv, httpcache.New(5*time.Minute, 0), mockServer.Client()))
+	h := setupMux(Handler(sysSrv, mockServer.Client()))
 
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodGet, "/search/autocomplete?autocomplete_url="+mockServer.URL+"&query=hello", nil)
@@ -193,7 +192,7 @@ func TestHandler_SuggestionsObjectFormat(t *testing.T) {
 	cfg.SearchEngines[0].AutocompleteURL = mockServer.URL
 	sysSrv := sysconfig.NewServer(cfg)
 
-	h := setupMux(Handler(sysSrv, httpcache.New(5*time.Minute, 0), mockServer.Client()))
+	h := setupMux(Handler(sysSrv, mockServer.Client()))
 
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodGet, "/search/autocomplete?autocomplete_url="+mockServer.URL+"&query=test", nil)
@@ -224,7 +223,7 @@ func TestHandler_PhraseFormat(t *testing.T) {
 	cfg.SearchEngines[0].AutocompleteURL = mockServer.URL
 	sysSrv := sysconfig.NewServer(cfg)
 
-	h := setupMux(Handler(sysSrv, httpcache.New(5*time.Minute, 0), mockServer.Client()))
+	h := setupMux(Handler(sysSrv, mockServer.Client()))
 
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodGet, "/search/autocomplete?autocomplete_url="+mockServer.URL+"&query=app", nil)
@@ -255,7 +254,7 @@ func TestHandler_PlainStringArrayFormat(t *testing.T) {
 	cfg.SearchEngines[0].AutocompleteURL = mockServer.URL
 	sysSrv := sysconfig.NewServer(cfg)
 
-	h := setupMux(Handler(sysSrv, httpcache.New(5*time.Minute, 0), mockServer.Client()))
+	h := setupMux(Handler(sysSrv, mockServer.Client()))
 
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodGet, "/search/autocomplete?autocomplete_url="+mockServer.URL+"&query=test", nil)
@@ -286,7 +285,7 @@ func TestHandler_GoogleStyleFormat(t *testing.T) {
 	cfg.SearchEngines[0].AutocompleteURL = mockServer.URL
 	sysSrv := sysconfig.NewServer(cfg)
 
-	h := setupMux(Handler(sysSrv, httpcache.New(5*time.Minute, 0), mockServer.Client()))
+	h := setupMux(Handler(sysSrv, mockServer.Client()))
 
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodGet, "/search/autocomplete?autocomplete_url="+mockServer.URL+"&query=test", nil)
@@ -317,7 +316,7 @@ func TestHandler_ProviderError(t *testing.T) {
 	cfg.SearchEngines[0].AutocompleteURL = mockServer.URL
 	sysSrv := sysconfig.NewServer(cfg)
 
-	h := setupMux(Handler(sysSrv, httpcache.New(5*time.Minute, 0), mockServer.Client()))
+	h := setupMux(Handler(sysSrv, mockServer.Client()))
 
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodGet, "/search/autocomplete?autocomplete_url="+mockServer.URL+"&query=test", nil)
@@ -340,7 +339,7 @@ func TestHandler_UnknownFormat(t *testing.T) {
 	cfg.SearchEngines[0].AutocompleteURL = mockServer.URL
 	sysSrv := sysconfig.NewServer(cfg)
 
-	h := setupMux(Handler(sysSrv, httpcache.New(5*time.Minute, 0), mockServer.Client()))
+	h := setupMux(Handler(sysSrv, mockServer.Client()))
 
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodGet, "/search/autocomplete?autocomplete_url="+mockServer.URL+"&query=test", nil)
@@ -376,7 +375,7 @@ func TestHandler_NoCacheHeaders(t *testing.T) {
 	sysSrv := sysconfig.NewServer(cfg)
 
 	client := &http.Client{Timeout: 5 * time.Second}
-	h := setupMux(Handler(sysSrv, httpcache.New(5*time.Minute, 0), client))
+	h := setupMux(Handler(sysSrv, client))
 
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodGet, "/search/autocomplete?autocomplete_url="+mockServer.URL+"&query=test", nil)
@@ -388,7 +387,10 @@ func TestHandler_NoCacheHeaders(t *testing.T) {
 	}
 }
 
-func TestHandler_CacheHit(t *testing.T) {
+// TestHandler_ResultsNotCached guards the user decision that autocomplete
+// results are never cached: an identical repeated request must reach the
+// provider again.
+func TestHandler_ResultsNotCached(t *testing.T) {
 	callCount := 0
 	mockServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		callCount++
@@ -401,7 +403,7 @@ func TestHandler_CacheHit(t *testing.T) {
 	cfg.SearchEngines[0].AutocompleteURL = mockServer.URL
 	sysSrv := sysconfig.NewServer(cfg)
 
-	h := setupMux(Handler(sysSrv, httpcache.New(5*time.Minute, 0), mockServer.Client()))
+	h := setupMux(Handler(sysSrv, mockServer.Client()))
 
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodGet, "/search/autocomplete?autocomplete_url="+mockServer.URL+"&query=test", nil)
@@ -423,46 +425,16 @@ func TestHandler_CacheHit(t *testing.T) {
 	if rec2.Code != http.StatusOK {
 		t.Fatalf("second request: status = %d, want %d", rec2.Code, http.StatusOK)
 	}
-	if callCount != 1 {
-		t.Errorf("callCount = %d, want 1 (cache should prevent second provider request)", callCount)
+	if callCount != 2 {
+		t.Errorf("callCount = %d, want 2 (autocomplete results must not be cached)", callCount)
 	}
 
 	var suggestions []string
 	if err := json.NewDecoder(rec2.Body).Decode(&suggestions); err != nil {
-		t.Fatalf("failed to decode cached response: %v", err)
+		t.Fatalf("failed to decode response: %v", err)
 	}
 	if len(suggestions) != 2 {
 		t.Errorf("got %d suggestions, want 2", len(suggestions))
-	}
-}
-
-func TestHandler_CacheDifferentQuery(t *testing.T) {
-	callCount := 0
-	mockServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		callCount++
-		w.WriteHeader(http.StatusOK)
-		_, _ = w.Write([]byte(`["test",["a","b"]]`))
-	}))
-	defer mockServer.Close()
-
-	cfg := testSysconfig()
-	cfg.SearchEngines[0].AutocompleteURL = mockServer.URL
-	sysSrv := sysconfig.NewServer(cfg)
-
-	h := setupMux(Handler(sysSrv, httpcache.New(5*time.Minute, 0), mockServer.Client()))
-
-	rec := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodGet, "/search/autocomplete?autocomplete_url="+mockServer.URL+"&query=foo", nil)
-	req.Header.Set("Remote-User", "alice")
-	h.ServeHTTP(rec, req)
-
-	rec2 := httptest.NewRecorder()
-	req2 := httptest.NewRequest(http.MethodGet, "/search/autocomplete?autocomplete_url="+mockServer.URL+"&query=bar", nil)
-	req2.Header.Set("Remote-User", "alice")
-	h.ServeHTTP(rec2, req2)
-
-	if callCount != 2 {
-		t.Errorf("callCount = %d, want 2 (different queries should have different cache keys)", callCount)
 	}
 }
 
@@ -532,7 +504,7 @@ func TestHandler_AutocompleteParameter(t *testing.T) {
 		cfg.SearchEngines[0].AutocompleteParameter = "suggest"
 		sysSrv := sysconfig.NewServer(cfg)
 
-		h := setupMux(Handler(sysSrv, httpcache.New(5*time.Minute, 0), mockServer.Client()))
+		h := setupMux(Handler(sysSrv, mockServer.Client()))
 		request(t, h, "/search/autocomplete?autocomplete_url="+mockServer.URL+"&query=hello")
 	})
 
@@ -547,7 +519,7 @@ func TestHandler_AutocompleteParameter(t *testing.T) {
 		cfg.SearchEngines[0].SearchParameter = "query" // search form only
 		sysSrv := sysconfig.NewServer(cfg)
 
-		h := setupMux(Handler(sysSrv, httpcache.New(5*time.Minute, 0), mockServer.Client()))
+		h := setupMux(Handler(sysSrv, mockServer.Client()))
 		request(t, h, "/search/autocomplete?autocomplete_url="+mockServer.URL+"&query=hello")
 	})
 }

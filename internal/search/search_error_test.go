@@ -6,9 +6,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"testing"
-	"time"
 
-	"hubleys/internal/httpclient/httpcache"
 	"hubleys/internal/sysconfig"
 )
 
@@ -17,7 +15,7 @@ func TestHandler_NoUser(t *testing.T) {
 	sysSrv := sysconfig.NewServer(cfg)
 	// call the handler directly, without user.Middleware: the request
 	// then has no user in its context and the handler must 500
-	h := Handler(sysSrv, httpcache.New(5*time.Minute, 0), nil)
+	h := Handler(sysSrv, nil)
 
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodGet, "/search/autocomplete?autocomplete_url=https://duckduckgo.com/ac/&query=x", nil)
@@ -34,7 +32,7 @@ func TestHandler_InvalidAutocompleteURL(t *testing.T) {
 	// unparseable value itself; url.Parse then fails -> 400
 	cfg.SearchEngines[0].AutocompleteURL = "://no-scheme"
 	sysSrv := sysconfig.NewServer(cfg)
-	h := setupMux(Handler(sysSrv, httpcache.New(5*time.Minute, 0), nil))
+	h := setupMux(Handler(sysSrv, nil))
 
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodGet, "/search/autocomplete?autocomplete_url="+url.QueryEscape("://no-scheme")+"&query=x", nil)
@@ -56,7 +54,7 @@ func (errTransport) RoundTrip(*http.Request) (*http.Response, error) {
 func TestHandler_ProviderUnreachable(t *testing.T) {
 	cfg := testSysconfig()
 	sysSrv := sysconfig.NewServer(cfg)
-	h := setupMux(Handler(sysSrv, httpcache.New(5*time.Minute, 0), &http.Client{Transport: errTransport{}}))
+	h := setupMux(Handler(sysSrv, &http.Client{Transport: errTransport{}}))
 
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodGet, "/search/autocomplete?autocomplete_url=https://duckduckgo.com/ac/&query=x", nil)

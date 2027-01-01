@@ -12,12 +12,16 @@
 
 /* static/random image — old app: fixed inset-0 z-[-90] bg-cover bg-fixed
    bg-center div with an inline style= background-image (CSP-forbidden
-   here). */
+   here). The opacity transition is random mode's fade-in: bg-random.js
+   drops the layer to opacity 0, swaps the image in, then restores
+   opacity 1. Static mode never touches opacity, so it still appears
+   immediately. */
 .bg-image {
     z-index: -90;
     background-size: cover;
     background-position: center;
     background-attachment: fixed;
+    transition: opacity 3s ease-in-out;
 }
 
 /* triangles — fixed inset-0 z-[-80] canvas. The bitmap is generated once

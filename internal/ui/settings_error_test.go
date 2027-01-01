@@ -9,7 +9,6 @@ import (
 
 	"hubleys/internal/calendar"
 	"hubleys/internal/envconfig"
-	"hubleys/internal/httpclient/httpcache"
 	"hubleys/internal/i18n"
 	"hubleys/internal/sysconfig"
 	"hubleys/internal/user"
@@ -29,7 +28,7 @@ func settingsErrEnv(t *testing.T) (http.Handler, *userconfig.Server) {
 	envCfg := &envconfig.Config{SingleUserMode: true, UsersDir: dir}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /settings/{page}", SettingsHandler(userCfgSrv, weatherClient, i18n.Load(), "test", "test-date", envCfg))
-	mux.HandleFunc("POST /settings/{page}", SettingsSaveHandler(userCfgSrv, sysSrv, weatherClient, calendar.NewClient(time.Minute, 100, time.Second, time.Second), httpcache.New(time.Minute, 100), i18n.Load(), envCfg))
+	mux.HandleFunc("POST /settings/{page}", SettingsSaveHandler(userCfgSrv, sysSrv, weatherClient, calendar.NewClient(time.Minute, 100, time.Second, time.Second), i18n.Load(), envCfg))
 	return user.Middleware(envCfg, mux), userCfgSrv
 }
 

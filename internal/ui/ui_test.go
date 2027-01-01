@@ -15,7 +15,6 @@ import (
 
 	"hubleys/internal/calendar"
 	"hubleys/internal/envconfig"
-	"hubleys/internal/httpclient/httpcache"
 	"hubleys/internal/i18n"
 	"hubleys/internal/sysconfig"
 	"hubleys/internal/user"
@@ -1115,7 +1114,6 @@ func TestHandlersNoUser(t *testing.T) {
 	calendarClient := calendar.NewClient(time.Minute, 100, time.Second, time.Second)
 	translator := i18n.Load()
 	envCfg := &envconfig.Config{}
-	searchCache := httpcache.New(time.Minute, 100)
 
 	handlers := map[string]http.HandlerFunc{
 		"BackgroundImageHandler":  BackgroundImageHandler(userCfgSrv, envCfg),
@@ -1127,7 +1125,7 @@ func TestHandlersNoUser(t *testing.T) {
 		"NotFoundHandler":         NotFoundHandler(userCfgSrv, weatherClient, translator),
 		"SettingsHandler":         SettingsHandler(userCfgSrv, weatherClient, translator, "test", "test", envCfg),
 		"SettingsRedirectHandler": SettingsRedirectHandler(userCfgSrv, translator),
-		"SettingsSaveHandler":     SettingsSaveHandler(userCfgSrv, sysSrv, weatherClient, calendarClient, searchCache, translator, envCfg),
+		"SettingsSaveHandler":     SettingsSaveHandler(userCfgSrv, sysSrv, weatherClient, calendarClient, translator, envCfg),
 		"WeatherPageHandler":      WeatherPageHandler(userCfgSrv, weatherClient, translator),
 		"WeatherWidgetHandler":    WeatherWidgetHandler(weatherClient, userCfgSrv, translator),
 	}

@@ -14,7 +14,6 @@ import (
 
 	"hubleys/internal/calendar"
 	"hubleys/internal/envconfig"
-	"hubleys/internal/httpclient/httpcache"
 	"hubleys/internal/i18n"
 	"hubleys/internal/sysconfig"
 	"hubleys/internal/user"
@@ -162,8 +161,7 @@ func testSettingsMux(userCfgSrv *userconfig.Server, weatherClient *weather.Clien
 	mux.HandleFunc("GET /settings", SettingsRedirectHandler(userCfgSrv, i18n.Load()))
 	mux.HandleFunc("GET /settings/{page}", SettingsHandler(userCfgSrv, weatherClient, i18n.Load(), "test", "test-date", envCfg))
 	calendarClient := calendar.NewClient(time.Minute, 100, time.Second, time.Second)
-	searchCache := httpcache.New(time.Minute, 100)
-	mux.HandleFunc("POST /settings/{page}", SettingsSaveHandler(userCfgSrv, sysSrv, weatherClient, calendarClient, searchCache, i18n.Load(), envCfg))
+	mux.HandleFunc("POST /settings/{page}", SettingsSaveHandler(userCfgSrv, sysSrv, weatherClient, calendarClient, i18n.Load(), envCfg))
 	return mux
 }
 
@@ -924,7 +922,7 @@ func TestSettingsAdminReload(t *testing.T) {
 	cals := []*sysconfig.Calendar{{URL: feed.URL, Allow: sysconfig.AccessRule{Bool: true}}}
 
 	calMux := http.NewServeMux()
-	calMux.HandleFunc("POST /settings/{page}", SettingsSaveHandler(userCfgSrv, sysSrv, weatherClient, calendarClient, httpcache.New(time.Minute, 100), i18n.Load(), envCfg))
+	calMux.HandleFunc("POST /settings/{page}", SettingsSaveHandler(userCfgSrv, sysSrv, weatherClient, calendarClient, i18n.Load(), envCfg))
 	calHandler := user.Middleware(envCfg, calMux)
 
 	calendarClient.QueryEntries(context.Background(), cals)

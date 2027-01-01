@@ -69,6 +69,46 @@ func TestFetchCachedSuccessAndCacheHit(t *testing.T) {
 	}
 }
 
+// TestFetchDoesNotCache guards the uncached variant: every call performs an
+// outbound request, results are never stored or reused.
+func TestFetchDoesNotCache(t *testing.T) {
+	calls := 0
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		_, _ = w.Write([]byte("payload"))
+	}))
+	defer server.Close()
+
+	for i := 1; i <= 2; i++ {
+		got, err := Fetch(server.Client(), newRequest(t, server.URL+"/data?x=1"), 5*time.Second, decodeString)
+		if err != nil {
+			t.Fatalf("fetch %d: %v", i, err)
+		}
+		if got != "payload" {
+			t.Errorf("fetch %d: result = %q, want %q", i, got, "payload")
+		}
+	}
+	if calls != 2 {
+		t.Errorf("server calls = %d, want 2 (Fetch must not cache)", calls)
+	}
+}
+
+func TestFetchStatusError(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusUnauthorized)
+	}))
+	defer server.Close()
+
+	_, err := Fetch(server.Client(), newRequest(t, server.URL), 5*time.Second, decodeString)
+	var statusErr *StatusError
+	if !errors.As(err, &statusErr) {
+		t.Fatalf("error = %v, want *StatusError", err)
+	}
+	if statusErr.Code != http.StatusUnauthorized {
+		t.Errorf("StatusError.Code = %d, want 401", statusErr.Code)
+	}
+}
+
 func TestFetchCachedStatusError(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusUnauthorized)

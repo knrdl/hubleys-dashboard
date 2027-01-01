@@ -10,7 +10,6 @@ import (
 	"hubleys/internal/calendar"
 	"hubleys/internal/envconfig"
 	"hubleys/internal/health"
-	"hubleys/internal/httpclient/httpcache"
 	"hubleys/internal/i18n"
 	"hubleys/internal/logos"
 	"hubleys/internal/search"
@@ -101,9 +100,8 @@ func main() {
 	mux.HandleFunc("GET /timer", ui.ClockHandler(userCfgSrv, weatherClient, translator, "timer"))
 	mux.HandleFunc("GET /settings", ui.SettingsRedirectHandler(userCfgSrv, translator))
 	mux.HandleFunc("GET /settings/{page}", ui.SettingsHandler(userCfgSrv, weatherClient, translator, Version, BuildDate, envCfg))
-	searchCache := httpcache.New(time.Duration(envCfg.ServerRequestCacheTTL)*time.Minute, 1000)
-	mux.HandleFunc("POST /settings/{page}", ui.SettingsSaveHandler(userCfgSrv, sysSrv, weatherClient, calendarClient, searchCache, translator, envCfg))
-	mux.HandleFunc("GET /search/autocomplete", search.Handler(sysSrv, searchCache, nil))
+	mux.HandleFunc("POST /settings/{page}", ui.SettingsSaveHandler(userCfgSrv, sysSrv, weatherClient, calendarClient, translator, envCfg))
+	mux.HandleFunc("GET /search/autocomplete", search.Handler(sysSrv, nil))
 	mux.HandleFunc("/", ui.NotFoundHandler(userCfgSrv, weatherClient, translator))
 
 	handler := securityheaders.Middleware(user.Middleware(envCfg, user.LanguageMiddleware(userCfgSrv, mux)))

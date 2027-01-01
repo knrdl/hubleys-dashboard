@@ -12,7 +12,6 @@ import (
 
 	"hubleys/internal/authz"
 	"hubleys/internal/httpclient"
-	"hubleys/internal/httpclient/httpcache"
 	"hubleys/internal/response"
 	"hubleys/internal/sysconfig"
 	"hubleys/internal/user"
@@ -24,14 +23,15 @@ const providerTimeout = 10 * time.Second
 // Handler returns an http.HandlerFunc for GET /search/autocomplete.
 // Proxies autocomplete requests to search providers with SSRF protection:
 // the autocomplete_url must match one of the user's allowed search engines.
-// Responses are cached in the given cache.
+// Responses are deliberately not cached (user decision): suggestions change
+// constantly and a cached entry would serve stale results.
 //
 // Query parameters:
 //   - autocomplete_url: the provider's autocomplete endpoint (must be allowlisted)
 //   - query: the search term
 //
 // Returns a JSON array of suggestion strings.
-func Handler(sysSrv *sysconfig.Server, cache *httpcache.Cache, httpClient *http.Client) http.HandlerFunc {
+func Handler(sysSrv *sysconfig.Server, httpClient *http.Client) http.HandlerFunc {
 	if httpClient == nil {
 		httpClient = &http.Client{Timeout: 10 * time.Second}
 	}
@@ -92,7 +92,7 @@ func Handler(sysSrv *sysconfig.Server, cache *httpcache.Cache, httpClient *http.
 		req.Header.Set("Pragma", "no-cache")
 		req.Header.Set("Cache-Control", "no-cache")
 
-		suggestions, err := httpclient.FetchCached(httpClient, cache, req, providerTimeout, func(body io.Reader) ([]string, error) {
+		suggestions, err := httpclient.Fetch(httpClient, req, providerTimeout, func(body io.Reader) ([]string, error) {
 			return parseSuggestions(body, searchTerm)
 		})
 		if err != nil {
@@ -104,7 +104,7 @@ func Handler(sysSrv *sysconfig.Server, cache *httpcache.Cache, httpClient *http.
 	}
 }
 
-// providerError maps a FetchCached error to the appropriate HTTP response:
+// providerError maps a Fetch error to the appropriate HTTP response:
 // upstream status errors → 504, transport failures → 502, decode errors → 500.
 func providerError(w http.ResponseWriter, err error) {
 	var statusErr *httpclient.StatusError

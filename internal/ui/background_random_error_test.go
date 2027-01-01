@@ -2,35 +2,34 @@ package ui
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"hubleys/internal/envconfig"
+	"hubleys/internal/httpclient"
 	"hubleys/internal/userconfig"
 )
 
 func TestPickRandomImageURLProviderErrors(t *testing.T) {
 	envCfg := &envconfig.Config{}
-	// unknown provider
 	if _, err := pickRandomImageURL(context.Background(), &userconfig.BackgroundConfig{
 		RandomImage: userconfig.RandomImageConfig{Provider: "pigeon"},
-	}, envCfg); err == nil || !strings.Contains(err.Error(), "unknown random image provider") {
+	}, envCfg, 5*time.Second); err == nil || !strings.Contains(err.Error(), "unknown random image provider") {
 		t.Errorf("err = %v, want unknown provider error", err)
 	}
-	// unsplash without API key
 	if _, err := pickRandomImageURL(context.Background(), &userconfig.BackgroundConfig{
 		RandomImage: userconfig.RandomImageConfig{Provider: "unsplash"},
-	}, envCfg); err == nil || !strings.Contains(err.Error(), "UNSPLASH_API_KEY") {
+	}, envCfg, 5*time.Second); err == nil || !strings.Contains(err.Error(), "UNSPLASH_API_KEY") {
 		t.Errorf("err = %v, want missing-key error", err)
 	}
 }
 
-// stubUnsplash points the package-level unsplashAPIBaseURL at srv for the
-// duration of the test.
 func stubUnsplash(t *testing.T, srv *httptest.Server) {
 	t.Helper()
 	old := unsplashAPIBaseURL
@@ -44,10 +43,12 @@ func TestQueryUnsplashImageURLErrors(t *testing.T) {
 
 	t.Run("transport error", func(t *testing.T) {
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
-		srv.Close() // closed: connections refused
+		srv.Close()
 		stubUnsplash(t, srv)
-		if _, err := queryUnsplashImageURL(ctx, envCfg, "q"); err == nil || !strings.Contains(err.Error(), "fetching unsplash") {
-			t.Errorf("err = %v, want fetching error", err)
+		_, err := queryUnsplashImageURL(ctx, envCfg, "q", 5*time.Second)
+		var fetchErr *httpclient.FetchError
+		if !errors.As(err, &fetchErr) {
+			t.Errorf("err = %v, want *httpclient.FetchError", err)
 		}
 	})
 	t.Run("non-200 status", func(t *testing.T) {
@@ -56,8 +57,13 @@ func TestQueryUnsplashImageURLErrors(t *testing.T) {
 		}))
 		t.Cleanup(srv.Close)
 		stubUnsplash(t, srv)
-		if _, err := queryUnsplashImageURL(ctx, envCfg, "q"); err == nil || !strings.Contains(err.Error(), "status 429") {
-			t.Errorf("err = %v, want status error", err)
+		_, err := queryUnsplashImageURL(ctx, envCfg, "q", 5*time.Second)
+		var statusErr *httpclient.StatusError
+		if !errors.As(err, &statusErr) {
+			t.Fatalf("err = %v, want *httpclient.StatusError", err)
+		}
+		if statusErr.Code != http.StatusTooManyRequests {
+			t.Errorf("StatusError.Code = %d, want 429", statusErr.Code)
 		}
 	})
 	t.Run("invalid JSON", func(t *testing.T) {
@@ -66,7 +72,7 @@ func TestQueryUnsplashImageURLErrors(t *testing.T) {
 		}))
 		t.Cleanup(srv.Close)
 		stubUnsplash(t, srv)
-		if _, err := queryUnsplashImageURL(ctx, envCfg, "q"); err == nil || !strings.Contains(err.Error(), "decoding unsplash response") {
+		if _, err := queryUnsplashImageURL(ctx, envCfg, "q", 5*time.Second); err == nil || !strings.Contains(err.Error(), "decoding unsplash response") {
 			t.Errorf("err = %v, want decode error", err)
 		}
 	})
@@ -84,7 +90,7 @@ func TestQueryUnsplashImageURLErrors(t *testing.T) {
 			}))
 			t.Cleanup(srv.Close)
 			stubUnsplash(t, srv)
-			if _, err := queryUnsplashImageURL(ctx, envCfg, "q"); err == nil {
+			if _, err := queryUnsplashImageURL(ctx, envCfg, "q", 5*time.Second); err == nil {
 				t.Errorf("body %s: want error, got nil", body)
 			}
 		})
@@ -92,11 +98,9 @@ func TestQueryUnsplashImageURLErrors(t *testing.T) {
 }
 
 func TestQueryLocalImageURLErrors(t *testing.T) {
-	// nonexistent dir: the walk fails
 	if _, err := queryLocalImageURL(filepath.Join(t.TempDir(), "missing")); err == nil || !strings.Contains(err.Error(), "walking wallpaper dir") {
 		t.Errorf("err = %v, want walk error", err)
 	}
-	// dir with only non-image files
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, "notes.txt"), []byte("x"), 0644); err != nil {
 		t.Fatal(err)
@@ -104,7 +108,6 @@ func TestQueryLocalImageURLErrors(t *testing.T) {
 	if _, err := queryLocalImageURL(dir); err == nil || !strings.Contains(err.Error(), "no wallpaper files") {
 		t.Errorf("err = %v, want no wallpaper files", err)
 	}
-	// dir with an image in a subdirectory: URL keeps the relative path
 	sub := filepath.Join(dir, "sub")
 	if err := os.MkdirAll(sub, 0755); err != nil {
 		t.Fatal(err)

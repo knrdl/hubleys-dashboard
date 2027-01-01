@@ -33,27 +33,20 @@ func (e *FetchError) Unwrap() error {
 	return e.Err
 }
 
-// FetchCached is the generic HTTP fetch pipeline: cache check → request with
-// timeout → status check → decode → cache store.
+// Fetch is the generic HTTP fetch pipeline without caching: request with
+// timeout → status check → decode.
 //
-// The request URL serves as the cache key; request headers are preserved.
-// The decode function handles JSON unmarshaling, validation, and
-// transformation to the result type T.
+// Request headers are preserved. The decode function handles JSON
+// unmarshaling, validation, and transformation to the result type T.
 //
 // Errors: *StatusError for non-200 upstream responses, *FetchError for
 // transport failures; decode errors pass through unwrapped.
-func FetchCached[T any](httpClient *http.Client, cache *httpcache.Cache, req *http.Request, timeout time.Duration, decode func(io.Reader) (T, error)) (T, error) {
-	cacheKey := req.URL.String()
-	if cached, ok := cache.Get(cacheKey); ok {
-		return cached.(T), nil
-	}
-
+func Fetch[T any](httpClient *http.Client, req *http.Request, timeout time.Duration, decode func(io.Reader) (T, error)) (T, error) {
 	reqCtx, cancel := context.WithTimeout(req.Context(), timeout)
 	defer cancel()
 
 	// Old app: console.debug('fetch', input) in src/lib/server/fetch.ts —
-	// every outbound request is listed in the debug log. Cache hits return
-	// above and make no request, so nothing is logged for them.
+	// every outbound request is listed in the debug log.
 	slog.Debug("fetch", "url", req.URL.String())
 
 	res, err := httpClient.Do(req.WithContext(reqCtx))
@@ -68,10 +61,23 @@ func FetchCached[T any](httpClient *http.Client, cache *httpcache.Cache, req *ht
 		return zero, &StatusError{Code: res.StatusCode}
 	}
 
-	result, err := decode(res.Body)
+	return decode(res.Body)
+}
+
+// FetchCached is the caching variant of Fetch: cache check → Fetch → cache
+// store. The request URL serves as the cache key.
+//
+// Cache hits return without an outbound request, so nothing is logged for
+// them. Same errors as Fetch.
+func FetchCached[T any](httpClient *http.Client, cache *httpcache.Cache, req *http.Request, timeout time.Duration, decode func(io.Reader) (T, error)) (T, error) {
+	cacheKey := req.URL.String()
+	if cached, ok := cache.Get(cacheKey); ok {
+		return cached.(T), nil
+	}
+
+	result, err := Fetch(httpClient, req, timeout, decode)
 	if err != nil {
-		var zero T
-		return zero, err
+		return result, err
 	}
 
 	cache.Set(cacheKey, result)

@@ -166,18 +166,22 @@
         form.target = selectedEngine.target;
         input.name = selectedEngine.search_parameter;
 
-        // Hidden inputs are the search_url's query params, in order.
+        // Hidden inputs are the search_url's query params, in order. The
+        // filter_dashboard engine has no search_url — new URL('') would
+        // throw (old app guards with {#if selectedEngine.search_url}).
         hiddenInputs.textContent = '';
-        try {
-            new URL(selectedEngine.search_url).searchParams.forEach(function(value, key) {
-                const h = document.createElement('input');
-                h.type = 'hidden';
-                h.name = key;
-                h.value = value;
-                hiddenInputs.appendChild(h);
-            });
-        } catch (e) {
-            console.error('could not parse search url:', e);
+        if (selectedEngine.search_url) {
+            try {
+                new URL(selectedEngine.search_url).searchParams.forEach(function(value, key) {
+                    const h = document.createElement('input');
+                    h.type = 'hidden';
+                    h.name = key;
+                    h.value = value;
+                    hiddenInputs.appendChild(h);
+                });
+            } catch (e) {
+                console.error('could not parse search url:', e);
+            }
         }
 
         if (submitBtn) {

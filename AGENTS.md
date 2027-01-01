@@ -134,8 +134,10 @@ prefetching falls back to `default-src 'self'`).
 - Saves: form POST to the same subpath, server updates its fields
   (**copy-then-Set**, never mutate the cached config), 303 with a *relative*
   Location. Weather location fields are filled-or-empty (user decision).
-  `LanguageMiddleware` wires after `user.Middleware`. `search.Handler` takes the
-  shared `*httpcache.Cache` from main.go. Header weather tri-state (old-app
+  `LanguageMiddleware` wires after `user.Middleware`. `search.Handler` fetches
+  autocomplete results uncached (user decision — it takes no
+  `*httpcache.Cache`; the admin reload clears only the weather and calendar
+  caches). Header weather tri-state (old-app
   parity, `weatherHeaderState`): no key → nothing; key but no location →
   wrench link to settings/weather; configured → widget.
 - `/background/{slug}` and `/background/wallpaper/{wallpaper...}` serve files

@@ -41,11 +41,11 @@ search_engines:
 
 messages:
   - html: |
-      <h1 style="font-size: 18pt">Welcome to hubleys!</h1>
+      <h1>Welcome to hubleys!</h1>
       <p>What you see here is the default example configuration.</p>
       <p>Edit the <code>config.yml</code> file to customize your setup <b>:)</b></p>
-      <hr style="border-style: dotted">
-      <footer style="font-size: 11pt; text-align: right">
+      <hr>
+      <footer>
         Find hubleys documentation on
         <a href="https://github.com/knrdl/hubleys-dashboard" target="_blank" rel="noopener noreferrer">Github</a>.
       </footer>

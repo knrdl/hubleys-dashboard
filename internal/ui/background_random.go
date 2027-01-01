@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"math/rand/v2"
 	"net/http"
@@ -15,6 +16,7 @@ import (
 	"time"
 
 	"hubleys/internal/envconfig"
+	"hubleys/internal/httpclient"
 	"hubleys/internal/response"
 	"hubleys/internal/user"
 	"hubleys/internal/userconfig"
@@ -68,9 +70,8 @@ func BackgroundRandomHandler(userCfgSrv *userconfig.Server, envCfg *envconfig.Co
 			return
 		}
 
-		ctx, cancel := context.WithTimeout(r.Context(), time.Duration(envCfg.ServerRequestMaxTimeout)*time.Millisecond)
-		defer cancel()
-		imageURL, err := pickRandomImageURL(ctx, bg, envCfg)
+		timeout := time.Duration(envCfg.ServerRequestMaxTimeout) * time.Millisecond
+		imageURL, err := pickRandomImageURL(r.Context(), bg, envCfg, timeout)
 		if err != nil {
 			slog.Error("random background image pick failed", "err", err)
 			response.Error(w, http.StatusBadGateway, "random background image unavailable")
@@ -86,14 +87,15 @@ func BackgroundRandomHandler(userCfgSrv *userconfig.Server, envCfg *envconfig.Co
 }
 
 // pickRandomImageURL resolves one random image URL per the configured
-// provider (old app: generateCurrentBgConfig's random branch).
-func pickRandomImageURL(ctx context.Context, bg *userconfig.BackgroundConfig, envCfg *envconfig.Config) (string, error) {
+// provider (old app: generateCurrentBgConfig's random branch). The timeout
+// bounds the provider request (the local provider needs no context).
+func pickRandomImageURL(ctx context.Context, bg *userconfig.BackgroundConfig, envCfg *envconfig.Config, timeout time.Duration) (string, error) {
 	switch bg.RandomImage.Provider {
 	case "unsplash":
 		if envCfg.UnsplashAPIKey == "" {
 			return "", errors.New("unsplash provider requires UNSPLASH_API_KEY")
 		}
-		return queryUnsplashImageURL(ctx, envCfg, bg.RandomImage.UnsplashQuery)
+		return queryUnsplashImageURL(ctx, envCfg, bg.RandomImage.UnsplashQuery, timeout)
 	case "local":
 		return queryLocalImageURL(envCfg.WallpaperDir)
 	}
@@ -103,7 +105,9 @@ func pickRandomImageURL(ctx context.Context, bg *userconfig.BackgroundConfig, en
 // queryUnsplashImageURL fetches one random landscape photo URL from the
 // unsplash API (old app: queryBgImgUrlUnsplash). Not cached: every pick
 // is meant to be fresh — the client-side store provides the stickiness.
-func queryUnsplashImageURL(ctx context.Context, envCfg *envconfig.Config, query string) (string, error) {
+// It runs through the shared uncached httpclient.Fetch pipeline (timeout,
+// status check, debug log, decode).
+func queryUnsplashImageURL(ctx context.Context, envCfg *envconfig.Config, query string, timeout time.Duration) (string, error) {
 	search := url.Values{
 		"client_id":   {envCfg.UnsplashAPIKey},
 		"orientation": {"landscape"},
@@ -113,37 +117,29 @@ func queryUnsplashImageURL(ctx context.Context, envCfg *envconfig.Config, query 
 	if err != nil {
 		return "", fmt.Errorf("building request: %w", err)
 	}
-	// Old app: console.debug('fetch', input) in src/lib/server/fetch.ts.
-	slog.Debug("fetch", "url", req.URL.String())
-	res, err := unsplashHTTPClient.Do(req)
-	if err != nil {
-		return "", fmt.Errorf("fetching unsplash: %w", err)
-	}
-	defer func() { _ = res.Body.Close() }()
-	if res.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("unsplash returned status %d", res.StatusCode)
-	}
-	var apiResp struct {
-		URLs struct {
-			Full string `json:"full"`
-		} `json:"urls"`
-	}
-	if err := json.NewDecoder(res.Body).Decode(&apiResp); err != nil {
-		return "", fmt.Errorf("decoding unsplash response: %w", err)
-	}
-	if apiResp.URLs.Full == "" {
-		return "", errors.New("unsplash returned no image URL")
-	}
-	// Security: only absolute https URLs are accepted. The client applies
-	// the URL as a CSS background-image — a relative upstream value would
-	// resolve against the app's origin, so it must not reach the client;
-	// non-https schemes are rejected to keep provider images on TLS even
-	// though img-src now also allows http: for user-configured URLs.
-	u, err := url.Parse(apiResp.URLs.Full)
-	if err != nil || !u.IsAbs() || u.Host == "" || !strings.EqualFold(u.Scheme, "https") {
-		return "", fmt.Errorf("unsplash returned invalid image URL %q (want absolute https)", apiResp.URLs.Full)
-	}
-	return apiResp.URLs.Full, nil
+	return httpclient.Fetch(unsplashHTTPClient, req, timeout, func(r io.Reader) (string, error) {
+		var apiResp struct {
+			URLs struct {
+				Full string `json:"full"`
+			} `json:"urls"`
+		}
+		if err := json.NewDecoder(r).Decode(&apiResp); err != nil {
+			return "", fmt.Errorf("decoding unsplash response: %w", err)
+		}
+		if apiResp.URLs.Full == "" {
+			return "", errors.New("unsplash returned no image URL")
+		}
+		// Security: only absolute https URLs are accepted. The client applies
+		// the URL as a CSS background-image — a relative upstream value would
+		// resolve against the app's origin, so it must not reach the client;
+		// non-https schemes are rejected to keep provider images on TLS even
+		// though img-src now also allows http: for user-configured URLs.
+		u, err := url.Parse(apiResp.URLs.Full)
+		if err != nil || !u.IsAbs() || u.Host == "" || !strings.EqualFold(u.Scheme, "https") {
+			return "", fmt.Errorf("unsplash returned invalid image URL %q (want absolute https)", apiResp.URLs.Full)
+		}
+		return apiResp.URLs.Full, nil
+	})
 }
 
 // queryLocalImageURL picks a random image file under the wallpaper

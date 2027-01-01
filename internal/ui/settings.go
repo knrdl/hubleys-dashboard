@@ -9,7 +9,6 @@ import (
 
 	"hubleys/internal/calendar"
 	"hubleys/internal/envconfig"
-	"hubleys/internal/httpclient/httpcache"
 	"hubleys/internal/i18n"
 	"hubleys/internal/response"
 	"hubleys/internal/sysconfig"
@@ -352,11 +351,11 @@ const maxSettingsFormBytes = 1 << 20
 // SettingsSaveHandler saves one settings page's form (POST /settings/{page}).
 //
 // sysSrv/envCfg feed the admin reload action (old app: reloadSysConfig
-// re-reads config.yml); weatherClient/calendarClient/searchCache are the
-// HTTP caches the admin reload clears (old app: one shared cache.clear()
-// covered weather, calendar and search feeds). translator feeds the 404
-// page rendered for unknown subpaths (same as the GET handler).
-func SettingsSaveHandler(userCfgSrv *userconfig.Server, sysSrv *sysconfig.Server, weatherClient *weather.Client, calendarClient *calendar.Client, searchCache *httpcache.Cache, translator *i18n.Translator, envCfg *envconfig.Config) http.HandlerFunc {
+// re-reads config.yml); weatherClient/calendarClient are the feed caches the
+// admin reload clears (old app: one shared cache.clear() also covered search
+// autocomplete, which is no longer cached). translator feeds the 404 page
+// rendered for unknown subpaths (same as the GET handler).
+func SettingsSaveHandler(userCfgSrv *userconfig.Server, sysSrv *sysconfig.Server, weatherClient *weather.Client, calendarClient *calendar.Client, translator *i18n.Translator, envCfg *envconfig.Config) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		u := user.FromContext(r.Context())
 		if u == nil {
@@ -393,7 +392,7 @@ func SettingsSaveHandler(userCfgSrv *userconfig.Server, sysSrv *sysconfig.Server
 		case "dashboard":
 			saveDashboardSettings(w, r, u, userCfgSrv)
 		case "admin":
-			saveAdminReload(w, r, u, userCfgSrv, sysSrv, weatherClient, calendarClient, searchCache, envCfg)
+			saveAdminReload(w, r, u, userCfgSrv, sysSrv, weatherClient, calendarClient, envCfg)
 		case "background":
 			saveBackgroundSettings(w, r, u, userCfgSrv, envCfg)
 		default:
@@ -544,8 +543,9 @@ func saveDashboardSettings(w http.ResponseWriter, r *http.Request, u *user.Info,
 // admin/+page.server.ts reload action). Admin-gated (403); a config parse
 // error fails the reload with 500 and leaves the previous config in place
 // (fail-fast). All feed caches are cleared too (old app: the single shared
-// cache.clear() covered weather, calendar and search).
-func saveAdminReload(w http.ResponseWriter, r *http.Request, u *user.Info, userCfgSrv *userconfig.Server, sysSrv *sysconfig.Server, weatherClient *weather.Client, calendarClient *calendar.Client, searchCache *httpcache.Cache, envCfg *envconfig.Config) {
+// cache.clear() also covered search, whose autocomplete is no longer
+// cached).
+func saveAdminReload(w http.ResponseWriter, r *http.Request, u *user.Info, userCfgSrv *userconfig.Server, sysSrv *sysconfig.Server, weatherClient *weather.Client, calendarClient *calendar.Client, envCfg *envconfig.Config) {
 	if !u.IsAdmin {
 		response.Error(w, http.StatusForbidden, "user is not admin")
 		return
@@ -559,6 +559,5 @@ func saveAdminReload(w http.ResponseWriter, r *http.Request, u *user.Info, userC
 	userCfgSrv.ReloadAll()
 	weatherClient.ClearCache()
 	calendarClient.ClearCache()
-	searchCache.Clear()
 	http.Redirect(w, r, r.PathValue("page")+"?reloaded=1", http.StatusSeeOther)
 }

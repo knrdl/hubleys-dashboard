@@ -380,7 +380,8 @@ func TestBackgroundRandomHandlerUnsplash(t *testing.T) {
 
 // TestQueryUnsplashDebugLogsRequest guards the old-app parity rule
 // (src/lib/server/fetch.ts: console.debug('fetch', input)): the unsplash
-// request is listed in the debug log (this fetch bypasses FetchCached).
+// request is listed in the debug log (the fetch goes through the uncached
+// httpclient.Fetch, which logs every outbound request).
 func TestQueryUnsplashDebugLogsRequest(t *testing.T) {
 	stub := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
@@ -397,7 +398,7 @@ func TestQueryUnsplashDebugLogsRequest(t *testing.T) {
 	defer slog.SetDefault(prev)
 
 	envCfg := &envconfig.Config{UnsplashAPIKey: "SECRET"}
-	if _, err := queryUnsplashImageURL(context.Background(), envCfg, "beach"); err != nil {
+	if _, err := queryUnsplashImageURL(context.Background(), envCfg, "beach", 5*time.Second); err != nil {
 		t.Fatalf("queryUnsplashImageURL: %v", err)
 	}
 	out := buf.String()
