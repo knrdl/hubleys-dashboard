@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -11,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"hubleys/internal/calendar"
 	"hubleys/internal/envconfig"
 	"hubleys/internal/httpclient/httpcache"
 	"hubleys/internal/i18n"
@@ -24,12 +26,13 @@ import (
 
 func settingsTestData() SettingsData {
 	loc := newLocalizedData(i18n.Load(), "en")
+	u := &user.Info{UserID: "alice", Lang: "en", IsAdmin: true}
 	shell := newShellData()
 	shell.RelBase = "../" // settings pages are nested one level deep
 	return SettingsData{
-		User:             &user.Info{UserID: "alice", Lang: "en"},
+		User:             u,
 		Settings:         &userconfig.UserConfig{Theme: "system"},
-		Tabs:             settingsTabs,
+		Tabs:             visibleSettingsTabs(u),
 		ActiveTab:        "system",
 		Theme:            "system",
 		Version:          "1.2.3",
@@ -158,8 +161,9 @@ func testSettingsMux(userCfgSrv *userconfig.Server, weatherClient *weather.Clien
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /settings", SettingsRedirectHandler(userCfgSrv, i18n.Load()))
 	mux.HandleFunc("GET /settings/{page}", SettingsHandler(userCfgSrv, weatherClient, i18n.Load(), "test", "test-date", envCfg))
+	calendarClient := calendar.NewClient(time.Minute, 100, time.Second, time.Second)
 	searchCache := httpcache.New(time.Minute, 100)
-	mux.HandleFunc("POST /settings/{page}", SettingsSaveHandler(userCfgSrv, sysSrv, weatherClient, searchCache, i18n.Load(), envCfg))
+	mux.HandleFunc("POST /settings/{page}", SettingsSaveHandler(userCfgSrv, sysSrv, weatherClient, calendarClient, searchCache, i18n.Load(), envCfg))
 	return mux
 }
 
@@ -184,7 +188,6 @@ func TestSettingsRoutes(t *testing.T) {
 	}
 	body := rec.Body.String()
 	for _, want := range []string{
-		`data-settings-tabs="background dashboard weather system admin about"`,
 		`<meta http-equiv="refresh" content="0; url=settings/background">`,
 		`href="settings/background"`,
 		`src="static/js/settings-redirect.min.js"`,
@@ -902,6 +905,117 @@ func TestSettingsAdminReload(t *testing.T) {
 	handler2.ServeHTTP(rec, req)
 	if rec.Code != http.StatusSeeOther {
 		t.Errorf("admin reload: status = %d, want 303, body: %s", rec.Code, rec.Body.String())
+	}
+
+	// Admin reload clears the calendar cache too (old app: the shared
+	// cache.clear() covered calendar feeds). A cached feed must be
+	// re-fetched after the reload.
+	var feedHits int
+	feed := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		feedHits++
+		start := time.Now().UTC().AddDate(0, 0, 1)
+		end := start.Add(time.Hour)
+		f := func(t time.Time) string { return t.Format("20060102T150405Z") }
+		_, _ = w.Write([]byte("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:ev\r\n" +
+			"DTSTART:" + f(start) + "\r\nDTEND:" + f(end) + "\r\nSUMMARY:ev\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"))
+	}))
+	t.Cleanup(feed.Close)
+	calendarClient := calendar.NewClient(time.Minute, 100, time.Second, time.Second)
+	cals := []*sysconfig.Calendar{{URL: feed.URL, Allow: sysconfig.AccessRule{Bool: true}}}
+
+	calMux := http.NewServeMux()
+	calMux.HandleFunc("POST /settings/{page}", SettingsSaveHandler(userCfgSrv, sysSrv, weatherClient, calendarClient, httpcache.New(time.Minute, 100), i18n.Load(), envCfg))
+	calHandler := user.Middleware(envCfg, calMux)
+
+	calendarClient.QueryEntries(context.Background(), cals)
+	calendarClient.QueryEntries(context.Background(), cals)
+	if feedHits != 1 {
+		t.Fatalf("feed hits after two queries = %d, want 1 (second query should hit the cache)", feedHits)
+	}
+	rec = post(calHandler)
+	if rec.Code != http.StatusSeeOther {
+		t.Fatalf("reload: status = %d, want 303, body: %s", rec.Code, rec.Body.String())
+	}
+	calendarClient.QueryEntries(context.Background(), cals)
+	if feedHits != 2 {
+		t.Errorf("feed hits after reload = %d, want 2 (reload must clear the calendar cache)", feedHits)
+	}
+}
+
+// TestVisibleSettingsTabs covers the admin-tab gate: admins see all tabs,
+// non-admins (nil user fails closed) never see admin.
+func TestVisibleSettingsTabs(t *testing.T) {
+	all := visibleSettingsTabs(&user.Info{IsAdmin: true})
+	if len(all) != len(settingsTabs) {
+		t.Errorf("admin: got %d tabs, want all %d", len(all), len(settingsTabs))
+	}
+	for _, u := range []*user.Info{{UserID: "alice"}, nil} {
+		tabs := visibleSettingsTabs(u)
+		if len(tabs) != len(settingsTabs)-1 {
+			t.Errorf("non-admin %+v: got %d tabs, want %d", u, len(tabs), len(settingsTabs)-1)
+		}
+		for _, tab := range tabs {
+			if tab.Key == "admin" {
+				t.Errorf("non-admin %+v: admin tab leaked into visible tabs", u)
+			}
+		}
+	}
+}
+
+// TestSettingsAdminTabGating guards the admin-tab UI gate end to end (old
+// app: {#if data.isAdmin} in settings/+layout.svelte): non-admins get no
+// admin tab link in the settings nav, and no page carries tab data in HTML.
+func TestSettingsAdminTabGating(t *testing.T) {
+	dir := t.TempDir()
+	userCfgSrv, err := userconfig.NewServer(dir)
+	if err != nil {
+		t.Fatalf("userconfig server: %v", err)
+	}
+	weatherClient := weather.NewClient("", time.Minute, 100, time.Second, time.Second)
+	sysSrv := sysconfig.NewServer(&sysconfig.FileSysconfig{})
+	envCfg := &envconfig.Config{
+		HTTPHeaderUserID: "Remote-User",
+		Admins:           []string{"user:boss"},
+	}
+	mux := testSettingsMux(userCfgSrv, weatherClient, sysSrv, envCfg)
+	mux.HandleFunc("GET /{$}", DashboardHandler(userCfgSrv, sysSrv, weatherClient,
+		calendar.NewClient(time.Minute, 100, time.Second, time.Second), i18n.Load()))
+	handler := user.Middleware(envCfg, mux)
+
+	get := func(userid, path string) string {
+		t.Helper()
+		req := httptest.NewRequest(http.MethodGet, path, nil)
+		req.Header.Set("Remote-User", userid)
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("GET %s as %s: status = %d, want 200, body: %s", path, userid, rec.Code, rec.Body.String())
+		}
+		return rec.Body.String()
+	}
+
+	// Non-admin: no admin tab link in the nav; the other tabs stay.
+	body := get("alice", "/settings/system")
+	if strings.Contains(body, `href="./admin"`) {
+		t.Error("GET /settings/system as non-admin: admin tab link rendered in nav")
+	}
+	for _, tab := range []string{"background", "dashboard", "weather", "system", "about"} {
+		if !strings.Contains(body, `href="./`+tab+`"`) {
+			t.Errorf("GET /settings/system as non-admin: tab %q missing from nav", tab)
+		}
+	}
+
+	// No page renders data-settings-tabs — the last-tab list is hardcoded
+	// in the JS.
+	for _, path := range []string{"/", "/settings", "/settings/system"} {
+		if body := get("alice", path); strings.Contains(body, "data-settings-tabs") {
+			t.Errorf("GET %s: HTML must not render data-settings-tabs", path)
+		}
+	}
+
+	// Admin: admin tab link in the nav.
+	if body := get("boss", "/settings/system"); !strings.Contains(body, `href="./admin"`) {
+		t.Error("GET /settings/system as admin: admin tab link missing from nav")
 	}
 }
 

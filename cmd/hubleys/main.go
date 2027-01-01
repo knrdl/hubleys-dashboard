@@ -96,7 +96,7 @@ func main() {
 	mux.HandleFunc("GET /settings", ui.SettingsRedirectHandler(userCfgSrv, translator))
 	mux.HandleFunc("GET /settings/{page}", ui.SettingsHandler(userCfgSrv, weatherClient, translator, Version, BuildDate, envCfg))
 	searchCache := httpcache.New(time.Duration(envCfg.ServerRequestCacheTTL)*time.Minute, 1000)
-	mux.HandleFunc("POST /settings/{page}", ui.SettingsSaveHandler(userCfgSrv, sysSrv, weatherClient, searchCache, translator, envCfg))
+	mux.HandleFunc("POST /settings/{page}", ui.SettingsSaveHandler(userCfgSrv, sysSrv, weatherClient, calendarClient, searchCache, translator, envCfg))
 	mux.HandleFunc("GET /search/autocomplete", search.Handler(sysSrv, searchCache, nil))
 	mux.HandleFunc("/", ui.NotFoundHandler(userCfgSrv, weatherClient, translator))
 

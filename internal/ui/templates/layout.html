@@ -94,7 +94,7 @@
     </div>
     <nav class="header-center">
         {{if .IsDashboard}}
-        <a href="{{.RelBase}}settings/background" id="header-settings-link" data-settings-tabs="{{.SettingsTabs}}" class="header-link" title="{{.T "common.settings"}}">{{icon "cog"}}{{if .ShowSettingsText}} {{.T "common.settings"}}{{end}}</a>
+        <a href="{{.RelBase}}settings/background" id="header-settings-link" class="header-link" title="{{.T "common.settings"}}">{{icon "cog"}}{{if .ShowSettingsText}} {{.T "common.settings"}}{{end}}</a>
         {{else}}
         <a href="{{.RelBase}}{{if not .RelBase}}./{{end}}" class="header-link" title="{{.T "common.home"}}">{{icon "home"}}{{if .ShowSettingsText}} {{.T "common.home"}}{{end}}</a>
         {{end}}

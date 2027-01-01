@@ -5,6 +5,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
+	"syscall"
 	"testing"
 )
 
@@ -240,6 +242,89 @@ func TestLoadDefault(t *testing.T) {
 	}
 	if cfg.Backgrounds[0].Background != "triangles" {
 		t.Errorf("Background = %q, want %q", cfg.Backgrounds[0].Background, "triangles")
+	}
+}
+
+// TestNewServerReadsDefaultConfigFile verifies that a pre-existing
+// default-config.json (the admin-customized instance default, see README)
+// is read and used as the default for new users, and is not overwritten.
+func TestNewServerReadsDefaultConfigFile(t *testing.T) {
+	dir := t.TempDir()
+	custom := UserConfig{Version: CurrentVersion, Theme: "dark"}
+	custom.Weather.Units = "imperial"
+	data, err := json.Marshal(&custom)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defaultPath := filepath.Join(dir, "default-config.json")
+	if err := os.WriteFile(defaultPath, data, 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	s, err := NewServer(dir)
+	if err != nil {
+		t.Fatalf("NewServer failed: %v", err)
+	}
+
+	cfg := s.Get("brand-new-user")
+	if cfg.Theme != "dark" {
+		t.Errorf("Theme = %q, want %q from default-config.json", cfg.Theme, "dark")
+	}
+	if cfg.Weather.Units != "imperial" {
+		t.Errorf("Weather.Units = %q, want %q from default-config.json", cfg.Weather.Units, "imperial")
+	}
+
+	// The admin's file must not be overwritten by the embedded default.
+	onDisk, err := os.ReadFile(defaultPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var diskCfg UserConfig
+	if err := json.Unmarshal(onDisk, &diskCfg); err != nil {
+		t.Fatalf("default-config.json on disk no longer parses: %v", err)
+	}
+	if diskCfg.Theme != "dark" {
+		t.Errorf("default-config.json on disk Theme = %q, want %q (file was overwritten)", diskCfg.Theme, "dark")
+	}
+}
+
+// TestNewServerDefaultConfigFileFallback verifies that an existing but
+// unusable default-config.json (unparseable or wrong schema version) falls
+// back to the embedded default instead of being used or failing startup,
+// and that the invalid file is left in place.
+func TestNewServerDefaultConfigFileFallback(t *testing.T) {
+	tests := []struct {
+		name    string
+		content string
+	}{
+		{"unparseable", `{not json`},
+		{"version mismatch", `{"version": 1, "theme": "dark"}`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			dir := t.TempDir()
+			defaultPath := filepath.Join(dir, "default-config.json")
+			if err := os.WriteFile(defaultPath, []byte(tt.content), 0644); err != nil {
+				t.Fatal(err)
+			}
+
+			s, err := NewServer(dir)
+			if err != nil {
+				t.Fatalf("NewServer failed: %v", err)
+			}
+			cfg := s.Get("brand-new-user")
+			if cfg.Theme != "system" {
+				t.Errorf("Theme = %q, want %q (embedded default)", cfg.Theme, "system")
+			}
+
+			onDisk, err := os.ReadFile(defaultPath)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if string(onDisk) != tt.content {
+				t.Error("invalid default-config.json was overwritten")
+			}
+		})
 	}
 }
 
@@ -707,4 +792,182 @@ func TestNewServer_ConfigDirFails(t *testing.T) {
 	if _, err := NewServer(f); err == nil {
 		t.Fatal("expected error when usersDir is a file, got nil")
 	}
+}
+
+// TestWriteFile_AtomicReplace verifies writeFile's temp-file + rename
+// behavior: the target gets the new content with 0644 perms, a previous
+// file is fully replaced, and no temp files are left behind.
+func TestWriteFile_AtomicReplace(t *testing.T) {
+	dir := t.TempDir()
+	s, err := NewServer(dir)
+	if err != nil {
+		t.Fatalf("NewServer failed: %v", err)
+	}
+	path := filepath.Join(dir, "config", "alice.json")
+
+	cfg := *s.defaultConfig
+	cfg.Theme = "dark"
+	if err := s.writeFile(path, &cfg); err != nil {
+		t.Fatalf("writeFile: %v", err)
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		t.Fatalf("stat: %v", err)
+	}
+	if info.Mode().Perm() != 0644 {
+		t.Errorf("mode = %o, want 0644", info.Mode().Perm())
+	}
+	ino1 := info.Sys().(*syscall.Stat_t).Ino
+	var onDisk UserConfig
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(data, &onDisk); err != nil {
+		t.Fatalf("written file does not parse: %v", err)
+	}
+	if onDisk.Theme != "dark" {
+		t.Errorf("Theme = %q, want dark", onDisk.Theme)
+	}
+
+	// Replace: the old content must be gone, not merged or truncated, and
+	// the swap must go through rename — the path must point at a NEW inode,
+	// not the same one rewritten in place. An in-place write is what would
+	// let a concurrent unlocked Get observe a partially written file.
+	// Mutation-verified: a direct os.WriteFile keeps the inode and fails here.
+	cfg.Theme = "light"
+	if err := s.writeFile(path, &cfg); err != nil {
+		t.Fatalf("second writeFile: %v", err)
+	}
+	info2, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ino2 := info2.Sys().(*syscall.Stat_t).Ino; ino2 == ino1 {
+		t.Error("writeFile rewrote the file in place (same inode); want atomic temp+rename (new inode)")
+	}
+	data, err = os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(data, &onDisk); err != nil {
+		t.Fatalf("replaced file does not parse: %v", err)
+	}
+	if onDisk.Theme != "light" {
+		t.Errorf("Theme after replace = %q, want light", onDisk.Theme)
+	}
+
+	// No temp files left in the config directory.
+	entries, err := os.ReadDir(filepath.Join(dir, "config"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range entries {
+		if strings.HasPrefix(e.Name(), ".tmp-") {
+			t.Errorf("temp file left behind: %q", e.Name())
+		}
+	}
+}
+
+// TestServer_GetDuringConcurrentSet guards the read-during-write race: with
+// writeFile's atomic temp+rename, a Get reading the file unlocked while a Set
+// is writing must always see a complete config — never a partially written
+// one (which would fall back to the default). The written configs carry a
+// large field so a non-atomic write is caught mid-flight; ReloadAll forces
+// readers back onto the disk path. Run with -race.
+// Mutation-verified: reverting writeFile to a direct os.WriteFile makes
+// readers observe the parse-fallback mid-write.
+func TestServer_GetDuringConcurrentSet(t *testing.T) {
+	dir := t.TempDir()
+	s, err := NewServer(dir)
+	if err != nil {
+		t.Fatalf("NewServer failed: %v", err)
+	}
+
+	big := strings.Repeat("x", 1<<20)
+	write := func(theme string) {
+		cfg := *s.defaultConfig
+		// Copy the shared Backgrounds slice before mutating it.
+		cfg.Backgrounds = append([]BackgroundConfig(nil), s.defaultConfig.Backgrounds...)
+		cfg.Theme = theme
+		cfg.Backgrounds[0].StaticImage.WebURL = big
+		if err := s.Set("alice", &cfg); err != nil {
+			t.Fatalf("Set: %v", err)
+		}
+	}
+	write("dark")
+
+	stop := make(chan struct{})
+	var wg sync.WaitGroup
+	for i := 0; i < 4; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for {
+				select {
+				case <-stop:
+					return
+				default:
+				}
+				cfg := s.Get("alice")
+				if cfg == nil {
+					t.Error("Get returned nil")
+					return
+				}
+				if cfg.Theme != "dark" && cfg.Theme != "light" {
+					t.Errorf("Get fell back mid-write: Theme = %q, want dark/light", cfg.Theme)
+					return
+				}
+				if got := len(cfg.Backgrounds[0].StaticImage.WebURL); got != len(big) {
+					t.Errorf("Get saw a partial file: WebURL len = %d, want %d", got, len(big))
+					return
+				}
+			}
+		}()
+	}
+
+	themes := []string{"dark", "light"}
+	for i := 0; i < 50; i++ {
+		s.ReloadAll() // force readers back onto the disk path
+		write(themes[i%2])
+	}
+	close(stop)
+	wg.Wait()
+
+	if got := s.Get("alice"); got.Theme != themes[49%2] {
+		t.Errorf("final Get Theme = %q, want %q", got.Theme, themes[49%2])
+	}
+}
+
+// BenchmarkGetMiss measures the no-saved-config path: misses are never
+// cached, so every call stats the disk. RunParallel shares one userid, so
+// with the disk read inside the write lock the old version serializes and
+// does not scale with parallelism.
+func BenchmarkGetMiss(b *testing.B) {
+	s, err := NewServer(b.TempDir())
+	if err != nil {
+		b.Fatalf("NewServer failed: %v", err)
+	}
+	b.RunParallel(func(pb *testing.PB) {
+		for pb.Next() {
+			s.Get("ghost")
+		}
+	})
+}
+
+// BenchmarkGetHit measures the cached path: a pure map read behind RLock.
+func BenchmarkGetHit(b *testing.B) {
+	s, err := NewServer(b.TempDir())
+	if err != nil {
+		b.Fatalf("NewServer failed: %v", err)
+	}
+	cfg := *s.defaultConfig
+	if err := s.Set("alice", &cfg); err != nil {
+		b.Fatalf("Set failed: %v", err)
+	}
+	b.RunParallel(func(pb *testing.PB) {
+		for pb.Next() {
+			s.Get("alice")
+		}
+	})
 }

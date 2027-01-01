@@ -7,18 +7,19 @@
     const relBase = document.documentElement.dataset.relBase || '';
 
     // Settings link: point it at the last opened tab (localStorage),
-    // validated against data-settings-tabs; stale entries keep the
-    // fallback href.
+    // validated against this hardcoded list — keep it in sync with
+    // settingsTabs in settings.go (TestSettingsTabsJSListMatches guards).
+    // Stale entries keep the fallback href.
+    const SETTINGS_TABS = ['background', 'dashboard', 'weather', 'system', 'admin', 'about'];
     const settingsLink = document.getElementById('header-settings-link');
     if (settingsLink) {
-        const tabs = (settingsLink.getAttribute('data-settings-tabs') || '').split(' ');
         let lastTab = null;
         try {
             lastTab = window.localStorage.getItem('hubleys:settings:last-tab');
         } catch (e) {
             console.error('could not read last settings tab:', e);
         }
-        if (lastTab && tabs.indexOf(lastTab) !== -1) {
+        if (lastTab && SETTINGS_TABS.indexOf(lastTab) !== -1) {
             settingsLink.href = relBase + 'settings/' + lastTab;
         }
     }

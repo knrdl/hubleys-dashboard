@@ -70,7 +70,7 @@ func TestCSPDirectives(t *testing.T) {
 		"default-src 'self'",
 		"script-src 'self'",
 		"style-src 'self'",
-		"img-src 'self' data: https:",
+		"img-src 'self' data: https: http:",
 		"connect-src 'self'",
 		"object-src 'none'",
 		"base-uri 'self'",

@@ -26,12 +26,21 @@ type Server struct {
 }
 
 // NewServer creates a userconfig server rooted at the given users directory.
-// It loads the embedded default config and ensures the users/config
-// subdirectory exists.
+// The instance default config is read from default-config.json in usersDir
+// when present (admin-customized defaults, see README), else loaded from the
+// embedded default.json. It also ensures the users/config subdirectory
+// exists and writes default-config.json from the embedded default when the
+// file does not exist yet.
 func NewServer(usersDir string) (*Server, error) {
+	defaultPath := filepath.Join(usersDir, "default-config.json")
 	defaultCfg, err := loadDefault()
 	if err != nil {
 		return nil, fmt.Errorf("loading default user config: %w", err)
+	}
+	// An existing default-config.json is the admin's template for new
+	// users and takes precedence over the embedded default.
+	if diskCfg, ok := loadDefaultConfigFile(defaultPath); ok {
+		defaultCfg = diskCfg
 	}
 
 	s := &Server{
@@ -45,7 +54,6 @@ func NewServer(usersDir string) (*Server, error) {
 		return nil, fmt.Errorf("creating config directory: %w", err)
 	}
 
-	defaultPath := filepath.Join(usersDir, "default-config.json")
 	if _, err := os.Stat(defaultPath); os.IsNotExist(err) {
 		if err := s.writeFile(defaultPath, defaultCfg); err != nil {
 			slog.Warn("could not write default-config.json", "err", err)
@@ -62,22 +70,26 @@ func NewServer(usersDir string) (*Server, error) {
 // cache the default user config) — caching misses would let header-derived
 // userids grow the map without bound (DoS vector). The trade-off: users
 // without a saved config stat the disk per request until they save once.
+//
+// The disk read happens outside the lock: concurrent duplicate reads of the
+// same file are idempotent and harmless, so a miss never blocks other
+// requests. The write lock is taken only to publish the result, with a
+// double-check in case another goroutine published first.
 func (s *Server) Get(userID string) *UserConfig {
 	s.mu.RLock()
-	if cfg, ok := s.cache[userID]; ok {
-		s.mu.RUnlock()
+	cfg, ok := s.cache[userID]
+	s.mu.RUnlock()
+	if ok {
 		return cfg
 	}
-	s.mu.RUnlock()
+
+	cfg, loaded := s.loadFromDisk(userID)
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
-
-	if cfg, ok := s.cache[userID]; ok {
-		return cfg
+	if cached, ok := s.cache[userID]; ok {
+		return cached
 	}
-
-	cfg, loaded := s.loadFromDiskLocked(userID)
 	if loaded {
 		s.cache[userID] = cfg
 	}
@@ -86,7 +98,10 @@ func (s *Server) Get(userID string) *UserConfig {
 
 // Set stores the user's configuration in cache and persists to disk.
 // The mutex is held for the entire operation to prevent concurrent writes
-// to the same user's file from interleaving.
+// to the same user's file from interleaving. The write itself is atomic
+// (temp file + rename, see writeFile), so a Get reading the file unlocked
+// during a Set sees the old or the new complete config, never a partial one;
+// the cache entry Set publishes wins over any value Get read beforehand.
 func (s *Server) Set(userID string, cfg *UserConfig) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -152,12 +167,14 @@ func (s *Server) configPath(userID string) string {
 	return filepath.Join(s.usersDir, "config", escapeUserID(userID)+".json")
 }
 
-// loadFromDiskLocked reads a user's config from disk. The second return
+// loadFromDisk reads a user's config from disk. The second return
 // value reports whether a config was actually loaded — only those are
 // cached by Get (see Get's comment); every fallback returns the default
 // config uncached.
-// Must be called with s.mu held (write lock).
-func (s *Server) loadFromDiskLocked(userID string) (*UserConfig, bool) {
+// It only reads fields that are immutable after NewServer (usersDir,
+// defaultConfig), so it is safe to call without holding s.mu — Get reads
+// the disk unlocked and takes the lock only to publish.
+func (s *Server) loadFromDisk(userID string) (*UserConfig, bool) {
 	path := s.configPath(userID)
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -187,12 +204,35 @@ func (s *Server) writeToDiskLocked(userID string, cfg *UserConfig) error {
 	return s.writeFile(s.configPath(userID), cfg)
 }
 
+// writeFile marshals cfg and writes it to path atomically: the data goes to a
+// temporary file in the same directory which is then renamed over path.
+// Rename is atomic on the same filesystem, so a concurrent Get reading path
+// unlocked (see Get) observes either the old or the new complete file, never
+// a partially written one. The temp name carries no ".json" suffix, so it
+// can never be mistaken for a config file while it exists.
 func (s *Server) writeFile(path string, cfg *UserConfig) error {
 	data, err := json.MarshalIndent(cfg, "", "  ")
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(path, data, 0644)
+	tmp, err := os.CreateTemp(filepath.Dir(path), ".tmp-")
+	if err != nil {
+		return err
+	}
+	tmpName := tmp.Name()
+	defer func() { _ = os.Remove(tmpName) }() // no-op after a successful rename
+	if _, err := tmp.Write(data); err != nil {
+		_ = tmp.Close()
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	// CreateTemp uses 0600; config files are 0644 like before.
+	if err := os.Chmod(tmpName, 0644); err != nil {
+		return err
+	}
+	return os.Rename(tmpName, path)
 }
 
 // --- Default config loading ---
@@ -203,4 +243,30 @@ func loadDefault() (*UserConfig, error) {
 		return nil, fmt.Errorf("parsing embedded default.json: %w", err)
 	}
 	return &cfg, nil
+}
+
+// loadDefaultConfigFile reads an admin-customized instance default from
+// default-config.json. ok is false when the file is absent
+// or unusable — unreadable, unparseable, or a schema version mismatch —
+// in which case the caller keeps the embedded default (the same refusal
+// policy as user configs, see loadFromDisk). An existing but invalid file is
+// never overwritten, so the admin's file survives for inspection.
+func loadDefaultConfigFile(path string) (cfg *UserConfig, ok bool) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		if !os.IsNotExist(err) {
+			slog.Warn("could not read default-config.json, using embedded default", "path", path, "err", err)
+		}
+		return nil, false
+	}
+	var parsed UserConfig
+	if err := json.Unmarshal(data, &parsed); err != nil {
+		slog.Warn("failed to parse default-config.json, using embedded default", "path", path, "err", err)
+		return nil, false
+	}
+	if parsed.Version != CurrentVersion {
+		slog.Warn("default-config.json version mismatch, using embedded default", "path", path, "version", parsed.Version, "want", CurrentVersion)
+		return nil, false
+	}
+	return &parsed, true
 }

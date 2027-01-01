@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 
+	"hubleys/internal/calendar"
 	"hubleys/internal/envconfig"
 	"hubleys/internal/httpclient/httpcache"
 	"hubleys/internal/i18n"
@@ -46,6 +47,20 @@ func findSettingsTab(key string) (settingsTab, bool) {
 		}
 	}
 	return settingsTab{}, false
+}
+
+// visibleSettingsTabs returns the tabs shown in the settings nav — the admin
+// tab only for admins (old app: {#if data.isAdmin} in settings/+layout.svelte).
+// A nil user fails closed.
+func visibleSettingsTabs(u *user.Info) []settingsTab {
+	if u != nil && u.IsAdmin {
+		return settingsTabs
+	}
+	// Clone first — DeleteFunc shifts in place and must not touch the
+	// shared settingsTabs backing array.
+	return slices.DeleteFunc(slices.Clone(settingsTabs), func(t settingsTab) bool {
+		return t.Key == "admin"
+	})
 }
 
 // settingsMessage is a success/error banner rendered above the form
@@ -112,9 +127,7 @@ type SettingsData struct {
 
 // SettingsRedirectData is the template data for the /settings
 // interstitial — a minimal standalone page without the header and
-// widgets.js (user decision; see AGENTS.md). It needs only User.Lang,
-// Settings (theme + background effects) and the shell data (RelBase,
-// SettingsTabs).
+// widgets.js (user decision; see AGENTS.md).
 type SettingsRedirectData struct {
 	User     *user.Info
 	Settings *userconfig.UserConfig
@@ -230,7 +243,7 @@ func SettingsHandler(userCfgSrv *userconfig.Server, weatherClient *weather.Clien
 		data := SettingsData{
 			User:                      u,
 			Settings:                  settings,
-			Tabs:                      settingsTabs,
+			Tabs:                      visibleSettingsTabs(u),
 			ActiveTab:                 page,
 			Theme:                     settings.Theme,
 			LanguageManual:            settings.Language != nil,
@@ -339,10 +352,11 @@ const maxSettingsFormBytes = 1 << 20
 // SettingsSaveHandler saves one settings page's form (POST /settings/{page}).
 //
 // sysSrv/envCfg feed the admin reload action (old app: reloadSysConfig
-// re-reads config.yml); weatherClient/searchCache are the HTTP caches the
-// admin reload clears (old app: cache.clear()). translator feeds the 404
+// re-reads config.yml); weatherClient/calendarClient/searchCache are the
+// HTTP caches the admin reload clears (old app: one shared cache.clear()
+// covered weather, calendar and search feeds). translator feeds the 404
 // page rendered for unknown subpaths (same as the GET handler).
-func SettingsSaveHandler(userCfgSrv *userconfig.Server, sysSrv *sysconfig.Server, weatherClient *weather.Client, searchCache *httpcache.Cache, translator *i18n.Translator, envCfg *envconfig.Config) http.HandlerFunc {
+func SettingsSaveHandler(userCfgSrv *userconfig.Server, sysSrv *sysconfig.Server, weatherClient *weather.Client, calendarClient *calendar.Client, searchCache *httpcache.Cache, translator *i18n.Translator, envCfg *envconfig.Config) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		u := user.FromContext(r.Context())
 		if u == nil {
@@ -379,7 +393,7 @@ func SettingsSaveHandler(userCfgSrv *userconfig.Server, sysSrv *sysconfig.Server
 		case "dashboard":
 			saveDashboardSettings(w, r, u, userCfgSrv)
 		case "admin":
-			saveAdminReload(w, r, u, userCfgSrv, sysSrv, weatherClient, searchCache, envCfg)
+			saveAdminReload(w, r, u, userCfgSrv, sysSrv, weatherClient, calendarClient, searchCache, envCfg)
 		case "background":
 			saveBackgroundSettings(w, r, u, userCfgSrv, envCfg)
 		default:
@@ -529,8 +543,9 @@ func saveDashboardSettings(w http.ResponseWriter, r *http.Request, u *user.Info,
 // saveAdminReload reloads the application config (old app:
 // admin/+page.server.ts reload action). Admin-gated (403); a config parse
 // error fails the reload with 500 and leaves the previous config in place
-// (fail-fast).
-func saveAdminReload(w http.ResponseWriter, r *http.Request, u *user.Info, userCfgSrv *userconfig.Server, sysSrv *sysconfig.Server, weatherClient *weather.Client, searchCache *httpcache.Cache, envCfg *envconfig.Config) {
+// (fail-fast). All feed caches are cleared too (old app: the single shared
+// cache.clear() covered weather, calendar and search).
+func saveAdminReload(w http.ResponseWriter, r *http.Request, u *user.Info, userCfgSrv *userconfig.Server, sysSrv *sysconfig.Server, weatherClient *weather.Client, calendarClient *calendar.Client, searchCache *httpcache.Cache, envCfg *envconfig.Config) {
 	if !u.IsAdmin {
 		response.Error(w, http.StatusForbidden, "user is not admin")
 		return
@@ -543,8 +558,7 @@ func saveAdminReload(w http.ResponseWriter, r *http.Request, u *user.Info, userC
 	sysSrv.Store(cfg)
 	userCfgSrv.ReloadAll()
 	weatherClient.ClearCache()
-	if searchCache != nil {
-		searchCache.Clear()
-	}
+	calendarClient.ClearCache()
+	searchCache.Clear()
 	http.Redirect(w, r, r.PathValue("page")+"?reloaded=1", http.StatusSeeOther)
 }

@@ -1065,8 +1065,8 @@ func TestPageShellParticlesBackground(t *testing.T) {
 
 // TestDashboardHeaderSettingsLink guards the dashboard header's settings
 // link (AGENTS.md): the static href points directly at the first tab
-// (works without JS and pre-JS), and widgets.js rewrites it to the last
-// opened tab from localStorage, validated against data-settings-tabs.
+// (works without JS and pre-JS); widgets.js rewrites it client-side, so
+// the HTML carries no tab data.
 func TestDashboardHeaderSettingsLink(t *testing.T) {
 	data := searchbarTestData(nil)
 	html := renderDashboard(t, data)
@@ -1074,13 +1074,27 @@ func TestDashboardHeaderSettingsLink(t *testing.T) {
 	if !strings.Contains(html, `href="settings/background" id="header-settings-link"`) {
 		t.Error("dashboard: settings link must point directly at the first tab (no interstitial)")
 	}
+	if strings.Contains(html, "data-settings-tabs") {
+		t.Error("dashboard: HTML must not render data-settings-tabs (list is hardcoded in widgets.js)")
+	}
+}
+
+// TestSettingsTabsJSListMatches guards the hardcoded tab lists in
+// js/widgets.js and js/settings-redirect.js against settingsTabs drift.
+func TestSettingsTabsJSListMatches(t *testing.T) {
 	keys := make([]string, len(settingsTabs))
 	for i, tab := range settingsTabs {
 		keys[i] = tab.Key
 	}
-	want := `data-settings-tabs="` + strings.Join(keys, " ") + `"`
-	if !strings.Contains(html, want) {
-		t.Errorf("dashboard: settings link missing %s (client-side tab validation)", want)
+	want := "['" + strings.Join(keys, "', '") + "']"
+	for _, src := range []string{"js/widgets.js", "js/settings-redirect.js"} {
+		data, err := os.ReadFile(src)
+		if err != nil {
+			t.Fatalf("read %s: %v", src, err)
+		}
+		if !strings.Contains(string(data), want) {
+			t.Errorf("%s: hardcoded tab list missing or out of sync with settingsTabs (want %s)", src, want)
+		}
 	}
 }
 
@@ -1113,7 +1127,7 @@ func TestHandlersNoUser(t *testing.T) {
 		"NotFoundHandler":         NotFoundHandler(userCfgSrv, weatherClient, translator),
 		"SettingsHandler":         SettingsHandler(userCfgSrv, weatherClient, translator, "test", "test", envCfg),
 		"SettingsRedirectHandler": SettingsRedirectHandler(userCfgSrv, translator),
-		"SettingsSaveHandler":     SettingsSaveHandler(userCfgSrv, sysSrv, weatherClient, searchCache, translator, envCfg),
+		"SettingsSaveHandler":     SettingsSaveHandler(userCfgSrv, sysSrv, weatherClient, calendarClient, searchCache, translator, envCfg),
 		"WeatherPageHandler":      WeatherPageHandler(userCfgSrv, weatherClient, translator),
 		"WeatherWidgetHandler":    WeatherWidgetHandler(weatherClient, userCfgSrv, translator),
 	}

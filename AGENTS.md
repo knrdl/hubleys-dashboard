@@ -85,7 +85,7 @@ cd .. && go build ./... && go vet ./... && go test ./... -race -count=1
 ## CSP (internal/securityheaders) — hard constraint, do not weaken
 
 Policy: `default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'
-data: https:; connect-src 'self'; object-src 'none'; base-uri 'self';
+data: https: http:; connect-src 'self'; object-src 'none'; base-uri 'self';
 frame-ancestors 'self'; form-action 'self' https: http:` — sent on all
 `text/html` responses, plus `X-Frame-Options: SAMEORIGIN` on every response.
 `form-action` deliberately allows http:/https: for the external search engines
@@ -115,16 +115,22 @@ prefetching falls back to `default-src 'self'`).
 
 - Settings tabs register in `settingsTabs` plus a `settings-<key>` template define
   in their own file under `templates/settings/`; startup panics if a tab lacks one.
-  All tabs show unconditionally (user decision).
+  The nav is the only per-user tab list: `visibleSettingsTabs(u)` hides `admin`
+  from non-admins (old app: `{#if data.isAdmin}` in settings/+layout.svelte).
+  No tab data in HTML anywhere — widgets.js and settings-redirect.js validate
+  the stored last tab against a hardcoded list in the JS (sync with `settingsTabs`;
+  TestSettingsTabsJSListMatches guards). The save handler 403s non-admins regardless.
 - `/settings` interstitial redirects to the last opened tab (localStorage key
-  written by settings.js, fallback first tab `background`, `noscript` fallback);
+  written by settings.js, validated against the hardcoded list in
+  settings-redirect.js, fallback first tab `background`, `noscript` fallback);
   the header settings link skips it (user decision): static `settings/background`
-  href + `id="header-settings-link"` + `data-settings-tabs`, rewritten by
-  widgets.js. Nested pages need `shell.RelBase = "../"` (widgets.js reads
-  `data-rel-base`); run TestSettingsLinksResolve when touching shared templates.
+  href + `id="header-settings-link"`, rewritten by widgets.js. Nested pages
+  need `shell.RelBase = "../"` (widgets.js reads `data-rel-base`); run
+  TestSettingsLinksResolve when touching shared templates.
 - Template data split: `localizedData` (pure i18n: translator, lang, `T`,
-  `TileCtx`) vs `shellData` (RelBase, SettingsTabs, ShowWeatherNotConfigured,
-  BgURL) — do not move shell state into `localizedData`.
+  `TileCtx`) vs `shellData` (RelBase, ShowWeatherNotConfigured, BgURL) — do not
+  move shell state into `localizedData`. The tab list lives on `SettingsData.Tabs`
+  only, never on `shellData`.
 - Saves: form POST to the same subpath, server updates its fields
   (**copy-then-Set**, never mutate the cached config), 303 with a *relative*
   Location. Weather location fields are filled-or-empty (user decision).

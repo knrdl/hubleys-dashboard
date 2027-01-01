@@ -956,8 +956,11 @@
             renderEmojiImage(p);
         }
 
-        const direction = typeof moveDirectionRaw !== 'undefined' && moveDirectionRaw !== null ? moveDirectionRaw :
-            (typeof emitterDirection !== 'undefined' && emitterDirection !== null ? emitterDirection : 'none');
+        // tsparticles v3 EmitterInstance sets the emitted particles'
+        // move.direction from the emitter's direction (??=), overriding the
+        // container-wide move.direction — so emitter direction wins here
+        const direction = typeof emitterDirection !== 'undefined' && emitterDirection !== null ? emitterDirection :
+            (typeof moveDirectionRaw !== 'undefined' && moveDirectionRaw !== null ? moveDirectionRaw : 'none');
         let angle = typeof direction === 'number' ? degToRad(direction) : directionAngle(direction, p.position);
         if (!move.straight) {
             const rad = degToRad(rangeValue(move.angleValue));

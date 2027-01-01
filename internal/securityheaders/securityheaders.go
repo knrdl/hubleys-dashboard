@@ -14,7 +14,9 @@ import (
 
 // CSP is the Content-Security-Policy sent with HTML responses.
 // img-src allows https: for OpenWeatherMap icons and random background
-// providers; connect-src is same-origin only (widget fetches, /search/autocomplete).
+// providers, and http: because user-configured tile logos and background
+// web URLs may legitimately be plain-http (the old app loaded them);
+// connect-src is same-origin only (widget fetches, /search/autocomplete).
 // There is deliberately no prefetch-src directive: major browsers do not
 // support it (Firefox logs "unknown directive"), and link prefetching
 // (js/prefetch.js) falls back to default-src — 'self' here, which covers
@@ -22,7 +24,7 @@ import (
 const CSP = "default-src 'self'; " +
 	"script-src 'self'; " +
 	"style-src 'self'; " +
-	"img-src 'self' data: https:; " +
+	"img-src 'self' data: https: http:; " +
 	"connect-src 'self'; " +
 	"object-src 'none'; " +
 	"base-uri 'self'; " +

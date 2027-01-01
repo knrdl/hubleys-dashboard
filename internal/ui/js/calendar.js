@@ -125,9 +125,10 @@
     // --- dashboard widget auto-refresh (no-op on pages without the widget) ---
     // Old app Widget.svelte: check every 10 s, refresh when visible and the
     // last update is older than 5 min; refresh immediately on mount when
-    // only the placeholder was rendered. The server answers 204 when the
-    // widget is disabled or no calendars are allowed — then the section is
-    // hidden.
+    // only the placeholder was rendered or the failfast query reported
+    // errors (a slow feed must not leave a false "missing calendars" banner
+    // up for 5 min). The server answers 204 when the widget is disabled
+    // or no calendars are allowed — then the section is hidden.
 
     const widget = document.getElementById('calendar-widget');
     if (widget) {
@@ -169,7 +170,7 @@
                 .then(function() { inFlight = false; });
         }
 
-        if (widget.querySelector('.calendar-loading')) {
+        if (widget.querySelector('.calendar-loading') || widget.querySelector('.calendar-error')) {
             refreshCalendar();
         }
 

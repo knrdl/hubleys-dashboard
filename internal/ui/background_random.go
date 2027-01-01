@@ -134,8 +134,9 @@ func queryUnsplashImageURL(ctx context.Context, envCfg *envconfig.Config, query 
 	}
 	// Security: only absolute https URLs are accepted. The client applies
 	// the URL as a CSS background-image — a relative upstream value would
-	// resolve against the app's origin and a non-https one is unusable
-	// (img-src allows https: only), so neither may reach the client.
+	// resolve against the app's origin, so it must not reach the client;
+	// non-https schemes are rejected to keep provider images on TLS even
+	// though img-src now also allows http: for user-configured URLs.
 	u, err := url.Parse(apiResp.URLs.Full)
 	if err != nil || !u.IsAbs() || u.Host == "" || !strings.EqualFold(u.Scheme, "https") {
 		return "", fmt.Errorf("unsplash returned invalid image URL %q (want absolute https)", apiResp.URLs.Full)

@@ -96,24 +96,18 @@ func (d localizedData) T(key string) string {
 // shellData carries the page-shell state the shared templates need,
 // distinct from localizedData because none of it is localization:
 // RelBase prefixes relative URLs for pages nested one level deep ("../"
-// for /settings/{page}; the zero value "" fits flat pages), SettingsTabs
-// carries the space-separated tab keys for the shell's data-settings-tabs
-// attribute, and ShowWeatherNotConfigured selects the header's wrench
-// link (details in AGENTS.md).
+// for /settings/{page}; the zero value "" fits flat pages), and
+// ShowWeatherNotConfigured selects the header's wrench link
+// (details in AGENTS.md).
 type shellData struct {
-	RelBase      string
-	SettingsTabs string
+	RelBase string
 	// ShowWeatherNotConfigured renders the shell header's wrench link to
 	// the weather settings (old app: NOT_CONFIGURED) instead of the widget.
 	ShowWeatherNotConfigured bool
 }
 
 func newShellData() shellData {
-	keys := make([]string, len(settingsTabs))
-	for i, t := range settingsTabs {
-		keys[i] = t.Key
-	}
-	return shellData{SettingsTabs: strings.Join(keys, " ")}
+	return shellData{}
 }
 
 // BgURL makes a root-absolute local URL ( "/background/..." ) relative to

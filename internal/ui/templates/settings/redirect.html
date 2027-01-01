@@ -2,13 +2,13 @@
      WITHOUT the header and widgets.js — it composes the shared
      head-open/head-close/bg-layers/html-foot defines directly instead of
      the page shell. Full rationale (localStorage redirect with "background"
-     fallback, data-settings-tabs validation, no-JS fallbacks) is in
-     AGENTS.md, Settings pages. */}}
+     fallback, tab-list validation, no-JS fallbacks) is in AGENTS.md,
+     Settings pages. */}}
 
 {{define "settings-redirect"}}{{template "head-open" .}}<title>{{.T "common.settings"}}</title><link rel="stylesheet" href="{{.RelBase}}static/css/settings.min.css">{{template "head-close" .}}{{template "bg-layers" .}}{{template "settings-redirect-content" .}}{{template "html-foot" .}}{{end}}
 
 {{define "settings-redirect-content"}}
-    <main class="settings-redirect" data-settings-tabs="{{.SettingsTabs}}">
+    <main class="settings-redirect">
         <p>{{.T "settings.redirecting"}}</p>
         <p><a href="settings/background">{{.T "common.settings"}}</a></p>
         <noscript><meta http-equiv="refresh" content="0; url=settings/background"></noscript>
