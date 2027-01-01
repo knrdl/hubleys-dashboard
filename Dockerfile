@@ -16,7 +16,7 @@ RUN go generate ./internal/ui/ && \
     -o /hubleys-healthcheck ./cmd/hubleys-healthcheck
 
 # Create data directory for the scratch image
-RUN mkdir -p /data
+RUN mkdir -p /data /app/fallback-logos
 
 
 FROM scratch
@@ -32,7 +32,9 @@ COPY --from=executable_builder --chown=1000:1000 /data /data
 
 COPY --from=executable_builder --chmod=0555 --chown=0:0 /hubleys /app/hubleys
 COPY --from=executable_builder --chmod=0555 --chown=0:0 /hubleys-healthcheck /app/hubleys-healthcheck
-COPY --chmod=0444 fallback-logos /app/fallback-logos
+
+COPY --from=executable_builder --chown=0:0 /app/fallback-logos /app/fallback-logos
+COPY --chmod=0444 --chown=0:0 fallback-logos/* /app/fallback-logos
 
 USER 1000
 WORKDIR /app
