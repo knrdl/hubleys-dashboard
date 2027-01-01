@@ -1,7 +1,10 @@
 {{/* Weather detail page (/weather). Locale-sensitive values (dates,
      times, pressure, visibility km, sunrise/sunset, chart day labels) are
      emitted raw as data attributes and formatted client-side via the
-     browser's ICU (see AGENTS.md, Translations). */}}
+     browser's ICU (see AGENTS.md, Translations). Day boundaries (the
+     weather-row-newday border, chart day labels) are likewise decided
+     client-side in the browser's timezone by js/weather.js, so separators
+     always match the displayed dates. */}}
 
 {{define "weather"}}{{template "head-open" .}}<title>{{.T "common.weather"}}</title><link rel="stylesheet" href="{{.RelBase}}static/css/weather.min.css">{{template "head-close" .}}{{template "page-body-open" .}}{{template "weather-content" .}}{{template "page-foot" .}}{{end}}
 
@@ -55,7 +58,7 @@
             </thead>
             <tbody id="weather-forecast-body">
                 {{range .Rows}}
-                <tr class="weather-row{{if .NewDay}} weather-row-newday{{end}}" data-idx="{{.Idx}}">
+                <tr class="weather-row" data-idx="{{.Idx}}">
                     <td class="weather-td-datetime">
                         <time class="weather-date" data-ts="{{.Timestamp}}"></time>
                         <time class="weather-time" data-ts="{{.Timestamp}}"></time>

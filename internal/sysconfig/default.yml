@@ -34,7 +34,7 @@ search_engines:
     # target: 'same-tab'  # will replace the hubleys tab with the search results
 
 # calendars:
-#   - url: https://onlinekalender.info/feiertage/deutschland/berlin.ics
+#   - url: https://www.berlin.de/sen/bjf/service/kalender/ferien/schulferien_berlin.ics
 #     allow: true
 #   - url: https://username:password@www.example.org/calendar.ical
 #     allow: [user:me]

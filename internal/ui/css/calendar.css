@@ -81,9 +81,12 @@
 }
 
 /* Entry list: relative border-l-2 border-gray-200 group-hover:border-gray-300
-   dark:border-gray-700 dark:group-hover:border-gray-500 */
+   dark:border-gray-700 dark:group-hover:border-gray-500. list-style: none
+   comes from Tailwind preflight (ol, ul) in the old app, not from a class
+   on the <ol> — without it each entry gets a decimal marker. */
 .calendar-list {
     position: relative;
+    list-style: none;
     border-left: 2px solid var(--color-gray-200);
 }
 .calendar-widget:hover .calendar-list {
@@ -96,9 +99,11 @@
     border-left-color: var(--color-gray-500);
 }
 
-/* Entry: ml-4 (non-compact also mb-3, first:pt-4, last:pb-4) */
+/* Entry: ml-4 (non-compact also mb-3, first:pt-4, last:pb-4). The <li> must
+   stay unpositioned (old app: <li class="ml-4"> is static) — the dot's
+   absolute -left-[7px] anchors to the <ol> (relative), centering it on the
+   border line; a relative li would shift the dot right by ml-4. */
 .calendar-entry {
-    position: relative;
     margin-left: 1rem; /* ml-4 */
 }
 .calendar-list:not(.calendar-list-compact) .calendar-entry {
@@ -109,6 +114,11 @@
 }
 .calendar-list:not(.calendar-list-compact) .calendar-entry:last-child {
     padding-bottom: 1rem; /* last:pb-4 */
+}
+/* Compact mode (dashboard widget): slight gap between entries — user
+   decision deviating from the old app, which had no margin in compactMode */
+.calendar-list-compact .calendar-entry:not(:last-child) {
+    margin-bottom: 0.25rem; /* mb-1 */
 }
 
 /* Timeline dot: absolute -left-[7px] mt-1.5 h-3 w-3 rounded-full

@@ -69,14 +69,14 @@ func TestNewWeatherPageDataUnitsAndWidget(t *testing.T) {
 	}
 }
 
-func TestForecastRowVisibilityAndNewDay(t *testing.T) {
+func TestForecastRowVisibility(t *testing.T) {
 	u := &user.Info{UserID: "defaultuser", Lang: "en"}
 	settings := &userconfig.UserConfig{}
 	loc := newLocalizedData(i18n.Load(), "en")
 	shell := newShellData()
-	// two entries on different local days; second has visibility capped at 10km
+	// two entries 26h apart; the first has visibility capped at 10km
 	day1 := int64(1798502400) // 2026-12-27
-	day2 := day1 + 26*3600    // next local day
+	day2 := day1 + 26*3600
 	forecast := []weather.WeatherForecast{
 		testWeatherForecast(day1, 20, visibilityMax),
 		testWeatherForecast(day2, 21, 8000),
@@ -91,8 +91,9 @@ func TestForecastRowVisibilityAndNewDay(t *testing.T) {
 	if !data.Rows[1].ShowVis || data.Rows[1].VisKM != 8 || data.Rows[1].VisM != 8000 {
 		t.Errorf("row[1] vis = %+v, want ShowVis with 8km/8000m", data.Rows[1])
 	}
-	if data.Rows[0].NewDay || !data.Rows[1].NewDay {
-		t.Errorf("NewDay = %v, %v, want false, true", data.Rows[0].NewDay, data.Rows[1].NewDay)
+	// raw timestamps are carried for the client-side day-boundary logic
+	if data.Rows[0].Timestamp != day1 || data.Rows[1].Timestamp != day2 {
+		t.Errorf("row timestamps = %d, %d, want %d, %d", data.Rows[0].Timestamp, data.Rows[1].Timestamp, day1, day2)
 	}
 }
 
@@ -114,11 +115,5 @@ func TestBuildChartEdgeCases(t *testing.T) {
 	c = buildChart("l1", []float64{10, 0}, "", nil, "°", []int64{1, 2})
 	if !strings.HasPrefix(c.Points1, "40,") { // padL=40, y=0 at max
 		t.Errorf("points = %q, want first point x=40,y=0", c.Points1)
-	}
-	// day labels: a label is emitted at each local-day boundary
-	ts := []int64{1798502400, 1798502400 + 3600, 1798502400 + 26*3600}
-	c = buildChart("l1", []float64{1, 2, 3}, "", nil, "", ts)
-	if len(c.DayLabels) != 1 || c.DayLabels[0].TS != ts[2] {
-		t.Errorf("day labels = %+v, want one at ts[2]", c.DayLabels)
 	}
 }

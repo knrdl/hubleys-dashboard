@@ -9,7 +9,6 @@ import (
 	"strconv"
 	"strings"
 	"sync"
-	"time"
 
 	"hubleys/internal/i18n"
 	"hubleys/internal/response"
@@ -39,24 +38,19 @@ const (
 // hides the visibility line.
 const visibilityMax = 10000
 
-// ChartDayLabel is one day-boundary label on a chart. The x position is
-// precomputed server-side; the text is formatted client-side from TS.
-type ChartDayLabel struct {
-	X  float64
-	TS int64
-}
-
-// ChartData holds the precomputed geometry for one line chart.
+// ChartData holds the precomputed geometry for one line chart. Day
+// boundaries are NOT decided here: the timestamps are displayed in the
+// browser's timezone (js/weather.js formats data-ts client-side), so
+// weather.js computes the day labels/borders in the same timezone.
 type ChartData struct {
-	Legend1   string
-	Legend2   string // empty = single-series chart
-	Points1   string
-	Points2   string
-	ValMax    string // label incl. unit
-	ValMid    string
-	ValMin    string
-	EntryW    float64
-	DayLabels []ChartDayLabel
+	Legend1 string
+	Legend2 string // empty = single-series chart
+	Points1 string
+	Points2 string
+	ValMax  string // label incl. unit
+	ValMid  string
+	ValMin  string
+	EntryW  float64
 }
 
 // ForecastRow is one precomputed forecast table row.
@@ -74,7 +68,6 @@ type ForecastRow struct {
 	ShowVis   bool // false when visibility is capped at 10km (old app: === true)
 	VisKM     uint // floor(visibility/1000); 0 → show raw meters instead
 	VisM      uint
-	NewDay    bool // 8px top border, like the old app's border-t-8
 }
 
 // WeatherPageData is the template data for /weather. The header fields
@@ -100,17 +93,6 @@ type WeatherPageData struct {
 	IsDashboard      bool
 	localizedData
 	shellData
-}
-
-// isNewDay reports whether two epochs fall on different days (server-local
-// time, like the old app's Date.getDay() comparison at SSR time).
-func isNewDay(oldTS, newTS int64) bool {
-	if oldTS == 0 || newTS == 0 {
-		return false
-	}
-	oldDay := time.Unix(oldTS, 0).Local().YearDay()
-	newDay := time.Unix(newTS, 0).Local().YearDay()
-	return oldDay != newDay
 }
 
 // buildChart precomputes one chart's geometry. Direct port of
@@ -158,15 +140,6 @@ func buildChart(legend1 string, data1 []float64, legend2 string, data2 []float64
 	c.ValMax = fmt.Sprintf("%d%s", int64(valMax), unit)
 	c.ValMid = fmt.Sprintf("%d%s", int64(mid), unit)
 	c.ValMin = fmt.Sprintf("%d%s", int64(valMin), unit)
-
-	for i := 1; i < len(timestamps); i++ {
-		if isNewDay(timestamps[i-1], timestamps[i]) {
-			c.DayLabels = append(c.DayLabels, ChartDayLabel{
-				X:  chartPadL + float64(i)*c.EntryW,
-				TS: timestamps[i],
-			})
-		}
-	}
 	return c
 }
 
@@ -299,7 +272,6 @@ func newWeatherPageData(u *user.Info, settings *userconfig.UserConfig, current *
 			ShowVis:   fc.Visibility != visibilityMax,
 			VisKM:     fc.Visibility / 1000,
 			VisM:      fc.Visibility,
-			NewDay:    i > 0 && isNewDay(forecast[i-1].Timestamp, fc.Timestamp),
 		}
 	}
 

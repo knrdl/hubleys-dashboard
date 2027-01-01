@@ -10,6 +10,63 @@
 
     const lang = document.documentElement.lang || undefined;
 
+    // --- day boundaries (browser TZ) ---
+    // The server emits raw timestamps only. The displayed dates are
+    // browser-local (formatted below), so day boundaries are decided here
+    // in the same timezone: a row/label is a new day when the browser-local
+    // calendar day of its timestamp differs from the previous entry's.
+
+    /**
+     * @param {number} ts - epoch seconds
+     * @returns {string} the browser-local calendar day key
+     */
+    function dayKey(ts) {
+        return new Date(ts * 1000).toDateString();
+    }
+
+    // forecast entry timestamps in row order; all charts share this array
+    const rowTimestamps = [];
+    Array.prototype.forEach.call(root.querySelectorAll('.weather-row'), function(tr) {
+        const cell = tr.querySelector('.weather-date[data-ts]');
+        rowTimestamps.push(cell ? parseInt(cell.dataset.ts, 10) : 0);
+    });
+
+    // 8px top border (.weather-row-newday) on the first row of each local
+    // day, except the very first row
+    Array.prototype.forEach.call(root.querySelectorAll('.weather-row'), function(tr, i) {
+        if (i === 0 || !rowTimestamps[i] || !rowTimestamps[i - 1]) {
+            return;
+        }
+        tr.classList.toggle('weather-row-newday', dayKey(rowTimestamps[i]) !== dayKey(rowTimestamps[i - 1]));
+    });
+
+    // chart day labels at each local-day boundary, x = padL + i*entryW,
+    // inserted before the cursor inside .weather-chart-labels
+    // (40 = padL, see buildChart in internal/ui/weather.go)
+    const SVG_NS = 'http://www.w3.org/2000/svg';
+    Array.prototype.forEach.call(root.querySelectorAll('.weather-chart'), function(svg) {
+        const entryW = parseFloat(svg.dataset.entryw);
+        const labelsG = svg.querySelector('.weather-chart-labels');
+        const cursor = svg.querySelector('.weather-chart-cursor');
+        if (!entryW || !labelsG || !cursor) {
+            return;
+        }
+        for (let i = 1; i < rowTimestamps.length; i++) {
+            if (!rowTimestamps[i] || !rowTimestamps[i - 1]) {
+                continue;
+            }
+            if (dayKey(rowTimestamps[i]) === dayKey(rowTimestamps[i - 1])) {
+                continue;
+            }
+            const t = document.createElementNS(SVG_NS, 'text');
+            t.setAttribute('class', 'weather-day-label');
+            t.setAttribute('x', String(40 + i * entryW));
+            t.setAttribute('y', '120');
+            t.setAttribute('data-ts', String(rowTimestamps[i]));
+            labelsG.insertBefore(t, cursor);
+        }
+    });
+
     // --- locale-formatted values ---
 
     Array.prototype.forEach.call(root.querySelectorAll('.weather-date[data-ts]'), function(el) {

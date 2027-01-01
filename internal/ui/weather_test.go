@@ -19,24 +19,13 @@ import (
 
 // Noon-UTC timestamps 10 minutes apart stay on the same local day in every
 // real-world timezone; timestamps 2 days apart are always different days.
-// This keeps the isNewDay tests independent of the test machine's TZ.
+// Day boundaries themselves are computed client-side in the browser's TZ
+// (js/weather.js), so the Go side only ever carries raw timestamps.
 var (
 	testTSNoon    = time.Date(2026, 1, 15, 12, 0, 0, 0, time.UTC).Unix()
 	testTSSameDay = testTSNoon + 600
 	testTSNextDay = testTSNoon + 2*24*3600
 )
-
-func TestIsNewDay(t *testing.T) {
-	if isNewDay(testTSNoon, testTSSameDay) {
-		t.Error("same-day timestamps reported as new day")
-	}
-	if !isNewDay(testTSNoon, testTSNextDay) {
-		t.Error("timestamps 2 days apart not reported as new day")
-	}
-	if isNewDay(0, testTSNoon) || isNewDay(testTSNoon, 0) {
-		t.Error("zero timestamp must not report a new day")
-	}
-}
 
 func TestBuildChart(t *testing.T) {
 	timestamps := []int64{testTSNoon, testTSSameDay, testTSNextDay}
@@ -63,18 +52,6 @@ func TestBuildChart(t *testing.T) {
 	}
 	if !strings.HasSuffix(pts[2], ",0") {
 		t.Errorf("last point = %q, want y=0", pts[2])
-	}
-
-	// One day boundary (index 2), label positioned at padL + 2*entryW
-	if len(c.DayLabels) != 1 {
-		t.Fatalf("DayLabels = %d, want 1", len(c.DayLabels))
-	}
-	if c.DayLabels[0].TS != testTSNextDay {
-		t.Errorf("day label TS = %d, want %d", c.DayLabels[0].TS, testTSNextDay)
-	}
-	wantX := 40.0 + 2*(500.0/3.0)
-	if c.DayLabels[0].X != wantX {
-		t.Errorf("day label X = %v, want %v", c.DayLabels[0].X, wantX)
 	}
 }
 
@@ -110,7 +87,7 @@ func TestBuildChartFlatSeries(t *testing.T) {
 
 func TestBuildChartEmpty(t *testing.T) {
 	c := buildChart("X", nil, "", nil, "", nil)
-	if c.Points1 != "" || c.EntryW != 0 || len(c.DayLabels) != 0 {
+	if c.Points1 != "" || c.EntryW != 0 {
 		t.Errorf("empty input produced non-empty chart: %+v", c)
 	}
 }
@@ -143,7 +120,7 @@ func TestWeatherPageRender(t *testing.T) {
 				ShowVis: true, VisKM: 10, VisM: 10000},
 			{Idx: 1, Timestamp: testTSNextDay, IconURL: "https://example.com/02d.png", Text: "few clouds",
 				Temp: 6, FeelsLike: 4, WindSpeed: 11, WindGust: 21, Humidity: 81, Pressure: 1014,
-				ShowVis: true, VisKM: 0, VisM: 500, NewDay: true},
+				ShowVis: true, VisKM: 0, VisM: 500},
 		},
 		Charts: []ChartData{
 			buildChart("Temperature", []float64{5, 6, 7}, "Feels like", []float64{3, 4, 5}, "°", timestamps),
@@ -178,13 +155,12 @@ func TestWeatherPageRender(t *testing.T) {
 		{"pressure attr", `data-pressure="1013"`},
 		{"visibility km attr", `data-km="10"`},
 		{"visibility meters", `500<span class="weather-unit-bold">m</span>`},
-		{"new day row", "weather-row-newday"},
+		{"row date ts", `class="weather-date" data-ts="` + strconv.FormatInt(testTSNextDay, 10) + `"`},
 		{"temp unit", "°C"},
 		{"speed unit", "km/h"},
 		{"translated legend", ">Temperature</text>"},
 		{"translated header", ">humidity</div>"},
 		{"chart cursor", "weather-chart-cursor"},
-		{"day label", "weather-day-label"},
 		{"header weather widget", `class="weather-icon"`},
 		{"header widget temp", ">21°"},
 	}
@@ -205,6 +181,13 @@ func TestWeatherPageRender(t *testing.T) {
 	}
 	if n := strings.Count(html, `data-entryw="`); n != 4 {
 		t.Errorf("charts with data-entryw = %d, want 4", n)
+	}
+	// Day boundaries are computed client-side in the browser's TZ
+	// (js/weather.js), so the server-rendered HTML must not contain them.
+	for _, unwanted := range []string{"weather-row-newday", "weather-day-label"} {
+		if strings.Contains(html, unwanted) {
+			t.Errorf("server HTML must not contain %q (client-side day boundary)", unwanted)
+		}
 	}
 }
 
@@ -284,7 +267,7 @@ func TestWeatherPageHandlerErrorNoLeak(t *testing.T) {
 }
 
 // TestNewWeatherPageData covers the handler's data assembly: row building
-// (visibility semantics, new-day borders), units, and the chart stack.
+// (visibility semantics, raw timestamps), units, and the chart stack.
 // Forecast values are constructed via encoding/json, which populates the
 // exported fields of the unexported embedded weatherBase.
 func TestNewWeatherPageData(t *testing.T) {
@@ -330,12 +313,6 @@ func TestNewWeatherPageData(t *testing.T) {
 	}
 	if data.Rows[2].VisKM != 9 {
 		t.Errorf("row 2 VisKM = %d, want 9", data.Rows[2].VisKM)
-	}
-	if data.Rows[0].NewDay || data.Rows[1].NewDay {
-		t.Error("same-day rows must not get the new-day border")
-	}
-	if !data.Rows[2].NewDay {
-		t.Error("row 2 days later must get the new-day border")
 	}
 	if data.Rows[1].Temp != 6 || data.Rows[1].Text != "few clouds" || data.Rows[1].Pressure != 1014 {
 		t.Errorf("row 1 fields wrong: %+v", data.Rows[1])

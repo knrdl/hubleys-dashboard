@@ -282,11 +282,12 @@
     }
 
     /**
-     * A tile's searchable text: the textContent of its .tile-title /
-     * .tile-subtitle elements. For menu tiles the element is the
-     * .tile-wrap wrapper, so popup descendants match too (the popup
-     * heading is not a .tile-title).
-     * @param {Element} el - a top-level tile
+     * A tile element's own searchable text: the textContent of its
+     * .tile-title / .tile-subtitle elements. el is the tile itself (the
+     * a.tile / button.tile), never the .tile-wrap wrapper, so popup
+     * descendants are not included (the popup heading is not a
+     * .tile-title).
+     * @param {Element} el - the a.tile / button.tile element
      * @returns {string} normalized search text
      */
     function tileText(el) {
@@ -298,18 +299,78 @@
     }
 
     /**
+     * Clears the [hidden] flags filterTile set anywhere in the subtree:
+     * an empty filter shows everything, and a menu kept via its own title
+     * match shows its full menu (old app: filterTile returns the
+     * unfiltered tile).
+     * @param {Element} el - subtree root
+     */
+    function unhideTree(el) {
+        el.hidden = false;
+        Array.prototype.forEach.call(el.querySelectorAll('[hidden]'), function(d) {
+            d.hidden = false;
+        });
+    }
+
+    /**
+     * Recursively filters one tile node (a direct child of a .tiles or
+     * .tile-popup-grid container) — old app: filterTile (+page.svelte).
+     * A menu tile (.tile-wrap) recurses into its popup grid and stays
+     * visible when any child matches (children filtered); when only the
+     * menu tile's own title/subtitle matches, it stays with its full
+     * menu. A plain tile stays when its own text matches.
+     * @param {Element} node - a.tile or div.tile-wrap
+     * @param {string} filter - normalized filter, non-empty
+     * @returns {boolean} true when the tile stays visible
+     */
+    function filterTile(node, filter) {
+        if (!node.classList.contains('tile-wrap')) {
+            return tileText(node).indexOf(filter) !== -1;
+        }
+        const tile = node.querySelector(':scope > .tile');
+        const popup = node.querySelector(':scope > .tile-popup');
+        if (!tile || !popup) {
+            return false;
+        }
+        const grid = popup.querySelector(':scope > .tile-popup-grid');
+        let childVisible = 0;
+        if (grid) {
+            Array.prototype.forEach.call(grid.children, function(child) {
+                const show = filterTile(child, filter);
+                child.hidden = !show;
+                if (show) childVisible++;
+            });
+        }
+        if (childVisible > 0) {
+            // a matching sub-tile keeps the menu, with filtered children
+            return true;
+        }
+        if (tileText(tile).indexOf(filter) !== -1) {
+            // own title/subtitle match keeps the tile with its full menu
+            unhideTree(popup);
+            return true;
+        }
+        return false;
+    }
+
+    /**
      * Hides tiles not matching the filter (only when the engine has
      * filter_dashboard); sections with zero visible tiles are dropped.
-     * Only top-level tiles are checked — popup tiles match via their menu
-     * tile's wrapper.
+     * Filtering recurses into menu popups (filterTile).
      */
     function updateFilter() {
         const filter = selectedEngine.filter_dashboard ? normalize(input.value) : '';
         Array.prototype.forEach.call(document.querySelectorAll('.dashboard .tiles'), function(container) {
             let visible = 0;
             Array.prototype.forEach.call(container.children, function(child) {
-                const show = filter === '' || tileText(child).indexOf(filter) !== -1;
-                child.hidden = !show;
+                let show;
+                if (filter === '') {
+                    show = true;
+                    unhideTree(child);
+                } else {
+                    show = filterTile(child, filter);
+                    child.hidden = !show;
+                }
                 if (show) visible++;
             });
             container.closest('.section').hidden = visible === 0;
