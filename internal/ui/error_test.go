@@ -37,6 +37,28 @@ func TestRelBaseFor(t *testing.T) {
 	}
 }
 
+// TestRenderStatusTemplateErrorNoLeak guards the generic-client-error rule
+// for template failures: the client gets a generic message, never the
+// template error detail (which names internal templates and functions).
+// The detail goes to the error log.
+func TestRenderStatusTemplateErrorNoLeak(t *testing.T) {
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	renderStatus(rec, req, http.StatusInternalServerError, "no-such-template", nil)
+	if rec.Code != http.StatusInternalServerError {
+		t.Fatalf("status = %d, want 500, body: %s", rec.Code, rec.Body.String())
+	}
+	body := rec.Body.String()
+	if !strings.Contains(body, "template error") {
+		t.Errorf("body should carry the generic message, got %s", body)
+	}
+	for _, detail := range []string{"no-such-template", "undefined", "incomplete"} {
+		if strings.Contains(body, detail) {
+			t.Errorf("body leaks the template error detail %q: %s", detail, body)
+		}
+	}
+}
+
 // TestNotFoundPage renders the 404 page through the production middleware
 // chain (security headers + user) at several path depths and checks: 404
 // status with CSP on the text/html response, the shared header with its

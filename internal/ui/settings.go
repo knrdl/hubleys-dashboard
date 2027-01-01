@@ -2,6 +2,7 @@ package ui
 
 import (
 	"errors"
+	"log/slog"
 	"net/http"
 	"slices"
 	"strconv"
@@ -388,7 +389,8 @@ func SettingsSaveHandler(userCfgSrv *userconfig.Server, sysSrv *sysconfig.Server
 				response.Error(w, http.StatusRequestEntityTooLarge, "form too large")
 				return
 			}
-			response.Error(w, http.StatusBadRequest, "invalid form: "+err.Error())
+			slog.Error("parsing settings form failed", "err", err)
+			response.Error(w, http.StatusBadRequest, "invalid form")
 			return
 		}
 
@@ -437,7 +439,8 @@ func saveSystemSettings(w http.ResponseWriter, r *http.Request, u *user.Info, us
 	next.Theme = theme
 	next.Language = lang
 	if err := userCfgSrv.Set(u.UserID, &next); err != nil {
-		response.Error(w, http.StatusInternalServerError, "saving settings: "+err.Error())
+		slog.Error("saving settings failed", "page", r.PathValue("page"), "err", err)
+		response.Error(w, http.StatusInternalServerError, "saving settings failed")
 		return
 	}
 	http.Redirect(w, r, r.PathValue("page")+"?saved=1", http.StatusSeeOther)
@@ -509,7 +512,8 @@ func saveWeatherSettings(w http.ResponseWriter, r *http.Request, u *user.Info, u
 	}
 
 	if err := userCfgSrv.Set(u.UserID, &next); err != nil {
-		response.Error(w, http.StatusInternalServerError, "saving settings: "+err.Error())
+		slog.Error("saving settings failed", "page", r.PathValue("page"), "err", err)
+		response.Error(w, http.StatusInternalServerError, "saving settings failed")
 		return
 	}
 	http.Redirect(w, r, r.PathValue("page")+"?saved=1", http.StatusSeeOther)
@@ -541,7 +545,8 @@ func saveDashboardSettings(w http.ResponseWriter, r *http.Request, u *user.Info,
 	next.Weather.Show = r.Form.Get("weather-show") == "on"
 	next.Dashboard.ShowSettingsText = r.Form.Get("show-settings-text") == "on"
 	if err := userCfgSrv.Set(u.UserID, &next); err != nil {
-		response.Error(w, http.StatusInternalServerError, "saving settings: "+err.Error())
+		slog.Error("saving settings failed", "page", r.PathValue("page"), "err", err)
+		response.Error(w, http.StatusInternalServerError, "saving settings failed")
 		return
 	}
 	http.Redirect(w, r, r.PathValue("page")+"?saved=1", http.StatusSeeOther)
@@ -560,7 +565,12 @@ func saveAdminReload(w http.ResponseWriter, r *http.Request, u *user.Info, userC
 	}
 	cfg, err := sysconfig.Load(envCfg.AppConfigFile)
 	if err != nil {
-		response.Error(w, http.StatusInternalServerError, "reloading sysconfig: "+err.Error())
+		// Debug level, not Error: sysconfig errors can embed configured
+		// calendar URLs (sysconfig/parse.go) including basic-auth
+		// credentials, and URLs may only appear in debug logs
+		// (user decision). The generic client message stays either way.
+		slog.Debug("reloading sysconfig failed", "err", err)
+		response.Error(w, http.StatusInternalServerError, "reloading sysconfig failed")
 		return
 	}
 	sysSrv.Store(cfg)

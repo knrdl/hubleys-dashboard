@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"html/template"
 	"io/fs"
+	"log/slog"
 	"net/http"
 	"path"
 	"strings"
@@ -141,7 +142,8 @@ func render(w http.ResponseWriter, r *http.Request, name string, data any) {
 func renderStatus(w http.ResponseWriter, r *http.Request, status int, name string, data any) {
 	var buf strings.Builder
 	if err := templates.ExecuteTemplate(&buf, name, data); err != nil {
-		response.Error(w, http.StatusInternalServerError, "template error: "+err.Error())
+		slog.Error("rendering template failed", "template", name, "err", err)
+		response.Error(w, http.StatusInternalServerError, "template error")
 		return
 	}
 	body := buf.String()

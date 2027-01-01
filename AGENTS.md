@@ -72,9 +72,12 @@ allows http/https for external search engines (user decision); no `prefetch-src`
 - No inline `<script>` or `style="..."`; state via `[hidden]` or CSSOM `el.style.x`.
   Small per-element data as `data-*` (derive repeatables client-side via the URL
   API) — no JSON script blobs.
-- Never echo upstream error chains to clients (API keys/URLs leak): generic client
-  message, details via slog (no-leak tests). Admin `messages[].html` is verbatim
-  trusted content — do not "fix".
+- Client error responses are always generic static messages — never error-chain
+  details (URLs, paths, template names): details go to slog (no-leak tests).
+  URLs may appear in logs at **debug level only** (user decision); the admin
+  reload failure therefore logs at Debug — sysconfig errors can embed configured
+  calendar URLs with credentials (sysconfig/parse.go wraps them with `cal.URL`).
+  Admin `messages[].html` is verbatim trusted content — do not "fix".
 - When adding UI, check rendered HTML for `style=` / inline scripts.
 
 ## Authz

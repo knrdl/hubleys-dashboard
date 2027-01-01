@@ -78,6 +78,17 @@ func TestSettingsSaveBackgroundNonMultipart(t *testing.T) {
 	if rec.Code != http.StatusBadRequest {
 		t.Errorf("status = %d, want 400, body: %s", rec.Code, rec.Body.String())
 	}
+	// Generic client message only: the ParseMultipartForm detail must not
+	// reach the response.
+	body := rec.Body.String()
+	if !strings.Contains(body, "invalid multipart form") {
+		t.Errorf("body should carry the generic message, got %s", body)
+	}
+	for _, detail := range []string{"Content-Type", "boundary", "multipart/form-data"} {
+		if strings.Contains(body, detail) {
+			t.Errorf("body leaks the form error detail %q: %s", detail, body)
+		}
+	}
 }
 
 func TestSettingsSaveBackgroundUploadErrors(t *testing.T) {

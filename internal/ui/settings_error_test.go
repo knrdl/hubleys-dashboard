@@ -3,6 +3,8 @@ package ui
 import (
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -52,6 +54,63 @@ func TestSettingsSaveInvalidForm(t *testing.T) {
 	handler.ServeHTTP(rec, req)
 	if rec.Code != http.StatusBadRequest {
 		t.Errorf("status = %d, want 400 (invalid form), body: %s", rec.Code, rec.Body.String())
+	}
+	// Generic client message only: the ParseForm detail (invalid URL
+	// escape "%zz") must not reach the response.
+	body := rec.Body.String()
+	if !strings.Contains(body, "invalid form") {
+		t.Errorf("body should carry the generic message, got %s", body)
+	}
+	for _, detail := range []string{"%zz", "escape"} {
+		if strings.Contains(body, detail) {
+			t.Errorf("body leaks the form error detail %q: %s", detail, body)
+		}
+	}
+}
+
+// TestSettingsAdminReloadErrorNoLeak guards the generic-client-error rule
+// on the admin reload: a load failure whose error chain embeds a configured
+// calendar URL (basic-auth credentials included — sysconfig/parse.go wraps
+// calendar validation errors with cal.URL) must never reach the client
+// response. The detail goes to the debug log only (URLs may only appear in
+// debug logs, user decision).
+func TestSettingsAdminReloadErrorNoLeak(t *testing.T) {
+	dir := t.TempDir()
+	userCfgSrv, err := userconfig.NewServer(dir)
+	if err != nil {
+		t.Fatalf("userconfig server: %v", err)
+	}
+	weatherClient := weather.NewClient("", time.Minute, 100, time.Second, time.Second)
+	sysSrv := sysconfig.NewServer(&sysconfig.FileSysconfig{})
+
+	cfgPath := filepath.Join(dir, "config.yml")
+	cfg := "calendars:\n  - url: https://user:secretpw@cal.example.com/dav\n    allow:\n      - bogusrule\n"
+	if err := os.WriteFile(cfgPath, []byte(cfg), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	// Self-check: the load error must actually embed the credential URL,
+	// otherwise this test would pass vacuously.
+	if _, err := sysconfig.Load(cfgPath); err == nil || !strings.Contains(err.Error(), "secretpw") {
+		t.Fatalf("test setup: load error should embed the credential URL, got %v", err)
+	}
+
+	envCfg := &envconfig.Config{SingleUserMode: true, AppConfigFile: cfgPath}
+	handler := user.Middleware(envCfg, testSettingsMux(userCfgSrv, weatherClient, sysSrv, envCfg))
+
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/settings/admin", nil))
+	if rec.Code != http.StatusInternalServerError {
+		t.Fatalf("status = %d, want 500, body: %s", rec.Code, rec.Body.String())
+	}
+	body := rec.Body.String()
+	if !strings.Contains(body, "reloading sysconfig failed") {
+		t.Errorf("body should carry the generic message, got %s", body)
+	}
+	for _, secret := range []string{"secretpw", "cal.example.com", "bogusrule", "user:secretpw@"} {
+		if strings.Contains(body, secret) {
+			t.Errorf("body leaks %q: %s", secret, body)
+		}
 	}
 }
 

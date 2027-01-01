@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"io"
+	"log/slog"
 	"mime/multipart"
 	"net/http"
 	"os"
@@ -187,7 +188,8 @@ func saveBackgroundSettings(w http.ResponseWriter, r *http.Request, u *user.Info
 			response.Error(w, http.StatusRequestEntityTooLarge, "request body too large")
 			return
 		}
-		response.Error(w, http.StatusBadRequest, "invalid multipart form: "+err.Error())
+		slog.Error("parsing background form failed", "err", err)
+		response.Error(w, http.StatusBadRequest, "invalid multipart form")
 		return
 	}
 
@@ -293,12 +295,14 @@ func saveBackgroundSettings(w http.ResponseWriter, r *http.Request, u *user.Info
 			return // error response already written
 		}
 	} else if !errors.Is(err, http.ErrMissingFile) {
-		response.Error(w, http.StatusBadRequest, "invalid upload: "+err.Error())
+		slog.Error("reading background upload failed", "err", err)
+		response.Error(w, http.StatusBadRequest, "invalid upload")
 		return
 	}
 
 	if err := userCfgSrv.Set(u.UserID, &next); err != nil {
-		response.Error(w, http.StatusInternalServerError, "saving settings: "+err.Error())
+		slog.Error("saving settings failed", "err", err)
+		response.Error(w, http.StatusInternalServerError, "saving settings failed")
 		return
 	}
 	http.Redirect(w, r, r.PathValue("page")+"?saved=1", http.StatusSeeOther)
@@ -346,18 +350,21 @@ func saveBackgroundUpload(w http.ResponseWriter, r *http.Request, file multipart
 	newID := randomImageID() + ext
 	path := backgroundImgPath(usersDir, newID)
 	if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
-		response.Error(w, http.StatusInternalServerError, "storing background image: "+err.Error())
+		slog.Error("storing background image failed", "err", err)
+		response.Error(w, http.StatusInternalServerError, "storing background image failed")
 		return false
 	}
 	out, err := os.Create(path)
 	if err != nil {
-		response.Error(w, http.StatusInternalServerError, "storing background image: "+err.Error())
+		slog.Error("storing background image failed", "err", err)
+		response.Error(w, http.StatusInternalServerError, "storing background image failed")
 		return false
 	}
 	if _, err := io.Copy(out, file); err != nil {
 		_ = out.Close()
 		_ = os.Remove(path)
-		response.Error(w, http.StatusInternalServerError, "storing background image: "+err.Error())
+		slog.Error("storing background image failed", "err", err)
+		response.Error(w, http.StatusInternalServerError, "storing background image failed")
 		return false
 	}
 	// Close is checked explicitly (not deferred): on a written file it can
@@ -365,7 +372,8 @@ func saveBackgroundUpload(w http.ResponseWriter, r *http.Request, file multipart
 	// unchecked error here could persist a truncated image.
 	if err := out.Close(); err != nil {
 		_ = os.Remove(path)
-		response.Error(w, http.StatusInternalServerError, "storing background image: "+err.Error())
+		slog.Error("storing background image failed", "err", err)
+		response.Error(w, http.StatusInternalServerError, "storing background image failed")
 		return false
 	}
 	if old := bg.StaticImage.UploadURL; old != "" {
