@@ -19,6 +19,16 @@ import (
 	"hubleys/internal/weather"
 )
 
+func TestBackgroundsDir(t *testing.T) {
+	if got, want := BackgroundsDir("/data/users"), "/data/users/backgrounds"; got != want {
+		t.Errorf("BackgroundsDir = %q, want %q", got, want)
+	}
+	// backgroundImgPath must stay inside BackgroundsDir.
+	if dir := filepath.Dir(backgroundImgPath("/data/users", "abc.png")); dir != BackgroundsDir("/data/users") {
+		t.Errorf("backgroundImgPath dir = %q, want %q", dir, BackgroundsDir("/data/users"))
+	}
+}
+
 // --- Background settings page (old app: settings/background/+page.svelte) ---
 
 // pngTestData is a minimal PNG-magic payload for upload tests (the mime

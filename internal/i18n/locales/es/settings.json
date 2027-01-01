@@ -67,7 +67,6 @@
     "zip-code": "código postal",
     "country-code": "código de país (2 letras)",
     "detect-geolocation": "detectar tu posición actual",
-    "no-geolocation": "tu navegador no soporta geolocalización.",
     "geolocation-lonlat": "ubicación configurada",
     "geolocation-map": "mostrar en el mapa",
     "geolocation-not-configured": "aún no hay ubicación configurada.",

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"log/slog"
 	"net/http"
 	"os"
@@ -37,6 +38,11 @@ func main() {
 	}
 
 	slog.SetLogLoggerLevel(parseLevel(envCfg.LogLevel))
+
+	if err := ensureDirs(envCfg); err != nil {
+		slog.Error("startup error", "err", err)
+		os.Exit(1)
+	}
 
 	sysCfg, err := sysconfig.Load(envCfg.AppConfigFile)
 	if err != nil {
@@ -108,6 +114,25 @@ func main() {
 		slog.Error("server error", "err", err)
 		os.Exit(1)
 	}
+}
+
+// ensureDirs creates the runtime data directories when they do not exist
+// yet (old app: onServerStartup → ensureDirExists in hooks.server.ts):
+// uploaded user backgrounds, per-user configs and the logos directory.
+// The healthcheck requires the logos directory, so without this a fresh
+// install fails the Docker healthcheck and restart-loops.
+func ensureDirs(envCfg *envconfig.Config) error {
+	dirs := []string{
+		ui.BackgroundsDir(envCfg.UsersDir),
+		userconfig.ConfigDir(envCfg.UsersDir),
+		envCfg.LogosDir,
+	}
+	for _, dir := range dirs {
+		if err := os.MkdirAll(dir, 0755); err != nil {
+			return fmt.Errorf("creating directory %s: %w", dir, err)
+		}
+	}
+	return nil
 }
 
 func parseLevel(level string) slog.Level {

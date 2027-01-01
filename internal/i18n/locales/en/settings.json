@@ -67,7 +67,6 @@
     "zip-code": "zip code",
     "country-code": "country code (2 letter)",
     "detect-geolocation": "Detect your current position",
-    "no-geolocation": "Your browser doesn't support geolocation.",
     "geolocation-lonlat": "Configured Location",
     "geolocation-map": "Show on map",
     "geolocation-not-configured": "No position configured yet.",

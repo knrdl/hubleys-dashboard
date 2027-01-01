@@ -25,6 +25,13 @@ type Server struct {
 	cache map[string]*UserConfig
 }
 
+// ConfigDir returns the directory holding the per-user config files
+// (USERS_DIR/config). Created at startup by main's ensureDirs (old app:
+// onServerStartup in hooks.server.ts).
+func ConfigDir(usersDir string) string {
+	return filepath.Join(usersDir, "config")
+}
+
 // NewServer creates a userconfig server rooted at the given users directory.
 // The instance default config is read from default-config.json in usersDir
 // when present (admin-customized defaults, see README), else loaded from the
@@ -49,7 +56,7 @@ func NewServer(usersDir string) (*Server, error) {
 		cache:         make(map[string]*UserConfig),
 	}
 
-	configDir := filepath.Join(usersDir, "config")
+	configDir := ConfigDir(usersDir)
 	if err := os.MkdirAll(configDir, 0755); err != nil {
 		return nil, fmt.Errorf("creating config directory: %w", err)
 	}
@@ -164,7 +171,7 @@ func escapeUserID(s string) string {
 }
 
 func (s *Server) configPath(userID string) string {
-	return filepath.Join(s.usersDir, "config", escapeUserID(userID)+".json")
+	return filepath.Join(ConfigDir(s.usersDir), escapeUserID(userID)+".json")
 }
 
 // loadFromDisk reads a user's config from disk. The second return

@@ -1,7 +1,9 @@
 /**
  * @file Random background (mode "random"): pick from GET /background,
  * stored in localStorage, applied via CSSOM; stale-while-revalidate —
- * refreshed when expired/missing and on window focus.
+ * refreshed when expired/missing and on window focus. A fresh pick is
+ * preloaded and swapped in only once it has loaded, so the previous
+ * image stays on screen while the new one downloads.
  */
 (function() {
     'use strict';
@@ -28,14 +30,22 @@
         return url;
     }
 
+    /**
+     * CSS-escapes a URL for the quoted url("...") value: a raw " would
+     * terminate the CSS string early, and a raw \ is the CSS escape
+     * character (a trailing \ would escape the closing quote). The
+     * replace turns each " into \" and each \ into \\: the pattern
+     * matches both characters, and the replacement is a backslash plus
+     * $& (replace-speak for the matched character).
+     * @param {string} url - URL to escape
+     * @returns {string} escaped URL
+     */
+    function cssEscape(url) {
+        return url.replace(/["\\]/g, '\\$&');
+    }
+
     function applyURL(url) {
-        // CSS-escape the URL for the quoted url("...") value: a raw "
-        // would terminate the CSS string early, and a raw \ is the CSS
-        // escape character (a trailing \ would escape the closing
-        // quote). The replace turns each " into \" and each \ into \\:
-        // the pattern matches both characters, and the replacement is
-        // a backslash plus $& (replace-speak for the matched character).
-        el.style.backgroundImage = 'url("' + localize(url).replace(/["\\]/g, '\\$&') + '")';
+        el.style.backgroundImage = 'url("' + cssEscape(localize(url)) + '")';
     }
 
     /**
@@ -99,11 +109,12 @@
     }
 
     /**
-     * Fetches a fresh pick (cache: no-store), stores and applies it; on
-     * error keeps the stored image (stale-while-revalidate).
+     * Fetches a fresh pick (cache: no-store) and validates it.
+     * @returns {Promise<Object|null>} the {url, expiresAt} entry, or
+     * null when the response carries no usable URL
      */
-    function refresh() {
-        fetch(relBase + 'background', { cache: 'no-store' })
+    function fetchPick() {
+        return fetch(relBase + 'background', { cache: 'no-store' })
             .then(function(res) {
                 if (!res.ok) {
                     throw new Error('fetch failed');
@@ -112,16 +123,49 @@
             })
             .then(function(data) {
                 if (!data || typeof data.url !== 'string' || !data.url) {
-                    return;
+                    return null;
                 }
-                const entry = {
+                return {
                     url: data.url,
                     expiresAt: typeof data.expiresAt === 'number' ? data.expiresAt : -1
                 };
-                current = entry;
-                writeStore(entry);
-                applyURL(entry.url);
-                updateDownload(entry.url);
+            });
+    }
+
+    /**
+     * Preloads the pick's image and swaps it in only once it has fully
+     * loaded: the old image stays on screen while the new one downloads,
+     * and the CSSOM apply then paints from the memory cache (localize()
+     * yields the same URL the swap requests) — no flash of the base
+     * gradient. On load error the stored image is kept
+     * (stale-while-revalidate).
+     * @param {Object} entry - validated {url, expiresAt} pick
+     */
+    function applyWhenLoaded(entry) {
+        const img = new Image();
+        img.onload = function() {
+            current = entry;
+            writeStore(entry);
+            applyURL(entry.url);
+            updateDownload(entry.url);
+        };
+        img.onerror = function() {
+            console.error('could not load background image');
+            // keep the stored image (stale-while-revalidate grace)
+        };
+        img.src = localize(entry.url);
+    }
+
+    /**
+     * Fetches a fresh pick and applies it once loaded; on any error keeps
+     * the stored image (stale-while-revalidate).
+     */
+    function refresh() {
+        fetchPick()
+            .then(function(entry) {
+                if (entry) {
+                    applyWhenLoaded(entry);
+                }
             })
             .catch(function(e) {
                 console.error('could not refresh background image:', e);
@@ -129,32 +173,34 @@
             });
     }
 
+    function maybeRefresh() {
+        if (isExpired(current)) {
+            refresh();
+        }
+    }
+
     current = readStore();
     if (current) {
         // applied immediately, even when expired (stale-while-revalidate)
         applyURL(current.url);
     }
-    if (isExpired(current)) {
+    maybeRefresh();
+
+    window.addEventListener('focus', maybeRefresh);
+
+    function shuffle() {
+        clearStore();
         refresh();
     }
 
-    window.addEventListener('focus', function() {
-        if (isExpired(current)) {
-            refresh();
-        }
-    });
-
     /**
-     * Wires the shuffle button (clear + refresh) and the download link;
-     * on DOMContentLoaded because this script loads before the form.
+     * Wires the shuffle button and the download link; on DOMContentLoaded
+     * because this script loads before the form.
      */
     function wireButtons() {
         const shuffleBtn = document.getElementById('bg-shuffle');
         if (shuffleBtn) {
-            shuffleBtn.addEventListener('click', function() {
-                clearStore();
-                refresh();
-            });
+            shuffleBtn.addEventListener('click', shuffle);
             shuffleBtn.hidden = false;
         }
         if (current) {

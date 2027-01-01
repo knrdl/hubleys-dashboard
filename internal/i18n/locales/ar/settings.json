@@ -67,7 +67,6 @@
     "zip-code": "الرمز البريدي",
     "country-code": "رمز الدولة (حرفان)",
     "detect-geolocation": "تحديد موقعك الحالي",
-    "no-geolocation": "متصفحك لا يدعم تحديد الموقع الجغرافي.",
     "geolocation-lonlat": "الموقع المُعدّ",
     "geolocation-map": "عرض على الخريطة",
     "geolocation-not-configured": "لم يُضبط أي موقع بعد.",

@@ -67,7 +67,6 @@
     "zip-code": "поштовий індекс",
     "country-code": "код країни (двох літерний код, наприклад UA)",
     "detect-geolocation": "Визначити поточне розташування",
-    "no-geolocation": "Ваш браузер не підтримує геолокацію.",
     "geolocation-lonlat": "Налаштоване розташування",
     "geolocation-map": "Показати на мапі",
     "geolocation-not-configured": "Розташування не налаштоване.",

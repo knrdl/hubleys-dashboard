@@ -28,6 +28,12 @@ func TestNewServer(t *testing.T) {
 	}
 }
 
+func TestConfigDir(t *testing.T) {
+	if got, want := ConfigDir("/data/users"), "/data/users/config"; got != want {
+		t.Errorf("ConfigDir = %q, want %q", got, want)
+	}
+}
+
 func TestServer_GetDefault(t *testing.T) {
 	dir := t.TempDir()
 	s, err := NewServer(dir)

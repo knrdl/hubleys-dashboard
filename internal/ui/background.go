@@ -43,11 +43,18 @@ var imageMimeExtensions = map[string][]string{
 	"image/avif": {".avif"},
 }
 
+// BackgroundsDir returns the directory holding uploaded user background
+// images (USERS_DIR/backgrounds). Created at startup by main's ensureDirs
+// (old app: onServerStartup in hooks.server.ts).
+func BackgroundsDir(usersDir string) string {
+	return filepath.Join(usersDir, "backgrounds")
+}
+
 // backgroundImgPath returns the storage path of an uploaded background
 // image (old app: userBackgroundImgFilePath — USERS_DIR/backgrounds/
 // basename(imgId); basename keeps crafted slugs inside the directory).
 func backgroundImgPath(usersDir, imgID string) string {
-	return filepath.Join(usersDir, "backgrounds", filepath.Base(imgID))
+	return filepath.Join(BackgroundsDir(usersDir), filepath.Base(imgID))
 }
 
 // randomImageID returns a 64-hex-char image id (old app: genRandomId —
