@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -57,13 +58,85 @@ sections:
 	}
 }
 
-func TestLoad_NonexistentFile(t *testing.T) {
-	c, err := Load("/nonexistent/path/config.yml")
+func TestLoad_MissingFileWritesDefault(t *testing.T) {
+	dir := t.TempDir()
+	// Parent directory does not exist yet — Load must create it.
+	path := filepath.Join(dir, "sub", "config.yml")
+
+	c, err := Load(path)
 	if err != nil {
 		t.Fatalf("Load failed: %v", err)
 	}
 	if len(c.SearchEngines) == 0 {
 		t.Error("expected default config when file doesn't exist")
+	}
+
+	written, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("default config file not written: %v", err)
+	}
+	if !bytes.Equal(written, defaultYAML) {
+		t.Error("written config file does not match the embedded default")
+	}
+
+	def, err := LoadDefault()
+	if err != nil {
+		t.Fatalf("LoadDefault failed: %v", err)
+	}
+	if !reflect.DeepEqual(c, def) {
+		t.Error("Load of a missing file should parse to the same config as LoadDefault")
+	}
+}
+
+func TestLoad_DoesNotOverwriteExistingFile(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "config.yml")
+	content := []byte("search_engines:\n  - title: Custom\n    search_url: https://example.org\n    allow: true\n")
+	if err := os.WriteFile(path, content, 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	c, err := Load(path)
+	if err != nil {
+		t.Fatalf("Load failed: %v", err)
+	}
+	if len(c.SearchEngines) != 1 || c.SearchEngines[0].Title != "Custom" {
+		t.Errorf("expected custom config, got %+v", c.SearchEngines)
+	}
+	after, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(after, content) {
+		t.Error("existing config file was overwritten")
+	}
+}
+
+func TestLoad_ReadError(t *testing.T) {
+	// A directory as config path fails to read (and is not IsNotExist).
+	_, err := Load(t.TempDir())
+	if err == nil {
+		t.Fatal("expected error when config path is a directory")
+	}
+	if !strings.Contains(err.Error(), "reading config file") {
+		t.Errorf("error %q should mention reading config file", err.Error())
+	}
+}
+
+func TestLoad_WriteError(t *testing.T) {
+	// Dangling symlink: reading it reports IsNotExist, but writing through it
+	// fails because the symlink target's directory does not exist.
+	dir := t.TempDir()
+	path := filepath.Join(dir, "config.yml")
+	if err := os.Symlink(filepath.Join(dir, "missing", "config.yml"), path); err != nil {
+		t.Fatal(err)
+	}
+	_, err := Load(path)
+	if err == nil {
+		t.Fatal("expected error when the default config cannot be written")
+	}
+	if !strings.Contains(err.Error(), "writing default config file") {
+		t.Errorf("error %q should mention writing default config file", err.Error())
 	}
 }
 

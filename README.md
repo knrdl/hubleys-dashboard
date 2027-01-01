@@ -68,7 +68,7 @@ Persistent files reside under `/data`. The file structure is auto-generated on s
 
 ## 2. Configure Hubleys
 
-Edit the contents of `./data/config.yml`. The default example can be found [here](./src/lib/server/sysconfig/default.yml). After a config change restart the application *OR* go to Settings → Admin → Reload application.
+Edit the contents of `./data/config.yml`. The default example can be found [here](./internal/sysconfig/default.yml). After a config change restart the application *OR* go to Settings → Admin → Reload application.
 
 Fine-tuning is done via environment variables defined [here](./Dockerfile#L60).
 
