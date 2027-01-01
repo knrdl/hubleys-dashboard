@@ -93,8 +93,9 @@ func warnUnusedFavicon(warned *atomic.Bool, path, reason string) {
 // extensionless, so a non-image admin-pointed file must never reach
 // http.ServeFile, whose extension-derived Content-Type would serve an
 // .html as same-origin text/html (stored XSS). svg and ico are allowed:
-// the favicon is an admin-provided trusted file, and the CSP's
-// script-src 'self' blocks inline scripts in an svg document.
+// the favicon is an operator-provided file, and SVG responses carry
+// securityheaders.CSP_SVG (script-src 'none'), so even a poisoned svg
+// cannot execute scripts when navigated to directly.
 var faviconMimes = map[string]string{
 	".png":  "image/png",
 	".jpg":  "image/jpeg",

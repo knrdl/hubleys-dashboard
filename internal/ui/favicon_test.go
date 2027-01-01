@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"hubleys/internal/envconfig"
+	"hubleys/internal/securityheaders"
 )
 
 // TestFaviconHandler covers the favicon route: an existing configured
@@ -222,5 +223,45 @@ func TestFaviconHandlerWarnsOnUnusedFile(t *testing.T) {
 	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/favicon", nil))
 	if out := buf.String(); out != "" {
 		t.Errorf("missing favicon: unexpected log output %q", out)
+	}
+}
+
+// TestFaviconCSP_SVG guards the SVG hardening end to end: an SVG favicon
+// served through the real middleware chain carries securityheaders.CSP_SVG
+// (script-src 'none'), so a poisoned operator-supplied svg cannot execute
+// scripts on direct navigation. Before the hardening, SVG responses
+// carried no CSP at all — the old favicon.go comment claiming the HTML
+// CSP covered SVG documents was wrong (CSP attached only to text/html).
+func TestFaviconCSP_SVG(t *testing.T) {
+	dir := t.TempDir()
+	svgPath := filepath.Join(dir, "favicon.svg")
+	poisoned := "<svg xmlns='http://www.w3.org/2000/svg'><script>alert(1)</script></svg>"
+	if err := os.WriteFile(svgPath, []byte(poisoned), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	h := securityheaders.Middleware(FaviconHandler(&envconfig.Config{FaviconFile: svgPath}, testBuildDate))
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/favicon", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("svg favicon: status = %d, want 200", rec.Code)
+	}
+	if ct := rec.Header().Get("Content-Type"); ct != "image/svg+xml" {
+		t.Fatalf("svg favicon: Content-Type = %q, want image/svg+xml", ct)
+	}
+	if got := rec.Header().Get("Content-Security-Policy"); got != securityheaders.CSP_SVG {
+		t.Errorf("svg favicon: CSP = %q, want %q", got, securityheaders.CSP_SVG)
+	}
+
+	// A raster favicon still carries no CSP (only HTML and SVG do).
+	pngPath := filepath.Join(dir, "favicon.png")
+	if err := os.WriteFile(pngPath, []byte("PNG-DATA"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	h = securityheaders.Middleware(FaviconHandler(&envconfig.Config{FaviconFile: pngPath}, testBuildDate))
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/favicon", nil))
+	if got := rec.Header().Get("Content-Security-Policy"); got != "" {
+		t.Errorf("png favicon: CSP = %q, want none", got)
 	}
 }

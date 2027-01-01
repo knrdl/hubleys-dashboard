@@ -74,7 +74,8 @@ func serveLogo(w http.ResponseWriter, r *http.Request, fpath string) {
 // logoImageExtensions are the servable logo file extensions — images
 // only (security finding): a stray .html in the logos dir would be
 // served as text/html from the app's origin (stored XSS). svg and ico
-// are allowed: logos are admin-provided trusted files.
+// are allowed: logos are operator-provided files, and SVG responses
+// carry securityheaders.CSP_SVG (script-src 'none').
 var logoImageExtensions = map[string]bool{
 	".png":  true,
 	".jpg":  true,

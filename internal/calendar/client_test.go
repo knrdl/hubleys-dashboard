@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -223,5 +224,56 @@ func TestFetchCachedOnce(t *testing.T) {
 	}
 	if n := hits.Load(); n != 1 {
 		t.Errorf("server hits = %d, want 1 (cache)", n)
+	}
+}
+
+// TestFetchCacheKeyIncludesCredentials guards the cache-key fix: the key is
+// the ORIGINAL configured URL (userinfo included), so two calendar configs
+// with the same URL but different credentials never share a cache entry.
+// Without the fix, bob's query below would be served alice's cached feed
+// (cross-user disclosure until TTL expiry).
+func TestFetchCacheKeyIncludesCredentials(t *testing.T) {
+	var hits atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits.Add(1)
+		user, _, _ := r.BasicAuth()
+		_, _ = fmt.Fprint(w, icsAroundNow("event-for-"+user, 1))
+	}))
+	t.Cleanup(srv.Close)
+
+	withCreds := func(user, pass string) string {
+		u, err := url.Parse(srv.URL)
+		if err != nil {
+			t.Fatalf("parsing test server url: %v", err)
+		}
+		u.User = url.UserPassword(user, pass)
+		return u.String()
+	}
+	aliceURL := withCreds("alice", "pw1")
+	bobURL := withCreds("bob", "pw2")
+
+	c := NewClient(time.Minute, 100, time.Second, 5*time.Second)
+
+	resA := c.QueryEntries(context.Background(), []*sysconfig.Calendar{testCalendar(aliceURL)})
+	if resA.Errors || len(resA.Entries) != 1 || resA.Entries[0].Summary != "event-for-alice" {
+		t.Fatalf("alice query: errors=%v entries=%+v, want her own event", resA.Errors, resA.Entries)
+	}
+
+	// Same URL, different credentials: must not hit alice's cache entry.
+	resB := c.QueryEntries(context.Background(), []*sysconfig.Calendar{testCalendar(bobURL)})
+	if resB.Errors || len(resB.Entries) != 1 || resB.Entries[0].Summary != "event-for-bob" {
+		t.Fatalf("bob query: errors=%v entries=%+v, want his own event (not alice's cached feed)", resB.Errors, resB.Entries)
+	}
+	if n := hits.Load(); n != 2 {
+		t.Fatalf("server hits = %d, want 2 (bob's query must fetch fresh)", n)
+	}
+
+	// Same credentials again: cache hit, no new fetch.
+	resA2 := c.QueryEntries(context.Background(), []*sysconfig.Calendar{testCalendar(aliceURL)})
+	if resA2.Errors || len(resA2.Entries) != 1 || resA2.Entries[0].Summary != "event-for-alice" {
+		t.Fatalf("alice re-query: errors=%v entries=%+v, want her cached event", resA2.Errors, resA2.Entries)
+	}
+	if n := hits.Load(); n != 2 {
+		t.Errorf("server hits = %d, want 2 (alice's re-query must hit the cache)", n)
 	}
 }

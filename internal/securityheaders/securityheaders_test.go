@@ -49,6 +49,40 @@ func TestCSPOnHTMLResponses(t *testing.T) {
 	}
 }
 
+func TestCSPOnSVGResponses(t *testing.T) {
+	// SVG loaded as a document executes scripts same-origin; it must
+	// carry the restrictive CSP_SVG, not the HTML CSP and not nothing.
+	for _, writeExplicitHeader := range []bool{false, true} {
+		handler := Middleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "image/svg+xml")
+			if writeExplicitHeader {
+				w.WriteHeader(http.StatusOK)
+			}
+			_, _ = w.Write([]byte("<svg xmlns='http://www.w3.org/2000/svg'></svg>"))
+		}))
+
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/x.svg", nil))
+
+		if got := rec.Header().Get("Content-Security-Policy"); got != CSP_SVG {
+			t.Errorf("writeExplicitHeader=%v: CSP = %q, want %q", writeExplicitHeader, got, CSP_SVG)
+		}
+	}
+}
+
+func TestCSP_SVGDirectives(t *testing.T) {
+	for _, directive := range []string{"default-src 'none'", "script-src 'none'", "style-src 'unsafe-inline'"} {
+		if !strings.Contains(CSP_SVG, directive) {
+			t.Errorf("CSP_SVG missing directive %q", directive)
+		}
+	}
+	// No script source may be allowed — not even 'self' (the HTML CSP's
+	// script-src 'self' must not leak into the SVG policy).
+	if strings.Contains(CSP_SVG, "script-src 'self'") {
+		t.Error("CSP_SVG must not allow same-origin scripts")
+	}
+}
+
 func TestCSPNotOnOtherContentTypes(t *testing.T) {
 	for _, ct := range []string{"application/json", "application/problem+json", "text/css", "text/javascript", "image/png"} {
 		handler := Middleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

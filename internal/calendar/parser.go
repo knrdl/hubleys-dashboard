@@ -47,6 +47,10 @@ func Parse(r io.Reader, from, to time.Time) ([]Entry, error) {
 	var entries []Entry
 	for _, ev := range collectEvents(root) {
 		entries = append(entries, ev.occurrences(from, to)...)
+		if len(entries) >= maxEntriesPerFeed {
+			entries = entries[:maxEntriesPerFeed]
+			break
+		}
 	}
 	slices.SortFunc(entries, func(a, b Entry) int {
 		return cmp.Or(
@@ -129,6 +133,9 @@ func parseComponents(r io.Reader) (*component, error) {
 		}
 		switch p.name {
 		case "BEGIN":
+			if len(stack)-1 >= maxComponentDepth {
+				return nil, fmt.Errorf("component nesting deeper than %d", maxComponentDepth)
+			}
 			child := &component{name: strings.ToUpper(strings.TrimSpace(p.value))}
 			top := stack[len(stack)-1]
 			top.children = append(top.children, child)
@@ -369,7 +376,7 @@ func parseRRule(value string) (*rrule, error) {
 			rr.freq = f
 		case "INTERVAL":
 			n, err := strconv.Atoi(val)
-			if err != nil || n < 1 {
+			if err != nil || n < 1 || n > maxRRuleInterval {
 				return nil, fmt.Errorf("bad INTERVAL %q", val)
 			}
 			rr.interval = n
@@ -448,6 +455,34 @@ func atoiList(s string) []int {
 // with a far-future window).
 const maxPeriods = 100000
 
+// maxRRuleInterval caps RRULE INTERVAL (security finding: an unbounded
+// interval overflows time.Duration when multiplied by the frequency unit —
+// step wraps to zero or negative and the % step expansions panic, killing
+// the whole process from a fetch goroutine). With this cap the largest
+// product is 100000 * time.Hour ≈ 3.6e17 ns, far below int64 overflow, so
+// step is always positive; the AddDate paths (years/months/weeks/days)
+// stay in range as well. Real-world intervals are tiny (RFC default 1);
+// anything larger is a hostile or broken feed and fails parsing.
+const maxRRuleInterval = 100000
+
+// maxEntriesPerFeed caps the entries one feed parse produces (security
+// finding: hostile rules — huge BYxxx lists, sub-daily frequencies without
+// COUNT, RDATE floods — could otherwise expand to millions of entries,
+// burning CPU and memory before any output limit applied). The cap stops
+// expansion early (expand, periodOccurrences, occurrences) and truncates
+// the result in Parse, bounding both work and output. RFC 5545 sets no
+// occurrence limit; realistic rules in the 33-day dashboard window stay far
+// below 1000 — the conformance corpus (rrule_corpus_test.go, rfc5545_test.go)
+// verifies no legitimate case is affected (user decision).
+const maxEntriesPerFeed = 1000
+
+// maxComponentDepth caps ICS component nesting (security finding: deeply
+// nested BEGIN lines overflowed the recursive collectEvents walk — fatal
+// stack overflow, process death). parseComponents rejects deeper nesting,
+// which bounds the walk's recursion structurally. RFC 5545 nesting is
+// shallow (VCALENDAR > VEVENT > VALARM); 64 is far beyond any real feed.
+const maxComponentDepth = 64
+
 // expand generates the occurrence start times of the rule, starting at
 // dtstart, that overlap [from, to]. COUNT and UNTIL are honored (they
 // count from dtstart, not from the window), EXDATE values are removed.
@@ -472,6 +507,9 @@ func (rr *rrule) expand(start dtValue, dur time.Duration, exdates []dtValue, fro
 		count++
 		if !t.After(to) && !t.Add(dur).Before(from) && !excluded(t, exdates) {
 			out = append(out, t)
+			if len(out) >= maxEntriesPerFeed {
+				return false // entry cap reached: stop expanding
+			}
 		}
 		return true
 	}
@@ -522,6 +560,12 @@ func (rr *rrule) expand(start dtValue, dur time.Duration, exdates []dtValue, fro
 		unit = time.Second
 	}
 	step := time.Duration(rr.interval) * unit
+	if step <= 0 {
+		// defense in depth: parseRRule caps INTERVAL (maxRRuleInterval) so
+		// this cannot trigger — a zero or negative step would panic on the
+		// % step expansions below and crash the process.
+		return nil
+	}
 	hasDateRule := len(rr.bymonth) > 0 || len(rr.byyearday) > 0 || len(rr.bymonthday) > 0 ||
 		len(rr.byweekno) > 0 || len(rr.byday) > 0
 	if !hasDateRule {
@@ -641,6 +685,7 @@ func (rr *rrule) periodOccurrences(p, t0 time.Time) []time.Time {
 		}
 	}
 	var occs []time.Time
+generate:
 	for _, d := range days {
 		if !rr.dayDefault(d, t0) || !rr.dayAllowed(d, t0) {
 			continue
@@ -649,6 +694,9 @@ func (rr *rrule) periodOccurrences(p, t0 time.Time) []time.Time {
 			for _, m := range orDefault(rr.byminute, t0.Minute()) {
 				for _, s := range orDefault(rr.bysecond, t0.Second()) {
 					occs = append(occs, time.Date(d.Year(), d.Month(), d.Day(), h, m, s, 0, loc))
+					if len(occs) >= maxEntriesPerFeed {
+						break generate
+					}
 				}
 			}
 		}
@@ -951,6 +999,9 @@ func (ev *event) occurrences(from, to time.Time) []Entry {
 		starts = []time.Time{ev.start.t}
 	}
 	for _, rd := range ev.rdates {
+		if len(starts) >= maxEntriesPerFeed {
+			break
+		}
 		if !rd.t.After(to) && !rd.t.Add(dur).Before(from) && !excluded(rd.t, ev.exdates) {
 			starts = append(starts, rd.t)
 		}
@@ -960,6 +1011,9 @@ func (ev *event) occurrences(from, to time.Time) []Entry {
 	var out []Entry
 	var prev time.Time
 	for i, s := range starts {
+		if len(out) >= maxEntriesPerFeed {
+			break
+		}
 		if i > 0 && s.Equal(prev) {
 			continue
 		}

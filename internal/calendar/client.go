@@ -122,7 +122,12 @@ func (c *Client) query(ctx context.Context, cals []*sysconfig.Calendar, timeout 
 
 // fetch retrieves one calendar feed and parses it into the upcoming window.
 // Credentials in the URL's userinfo become an Authorization header (old
-// app: calFetch) and are stripped from the URL, which is the cache key.
+// app: calFetch) and are stripped from the request URL. The cache key is
+// the ORIGINAL configured URL (rawURL, userinfo included — old app keyed
+// on cal.url as configured): two config entries with the same URL but
+// different credentials must never share a cache entry, or one user's
+// query would be served another user's cached feed until TTL expiry.
+// Credentials live in in-memory cache keys only, never in logs.
 func (c *Client) fetch(ctx context.Context, rawURL string, timeout time.Duration, now time.Time) ([]Entry, error) {
 	u, err := url.Parse(rawURL)
 	if err != nil {
@@ -142,7 +147,7 @@ func (c *Client) fetch(ctx context.Context, rawURL string, timeout time.Duration
 			req.SetBasicAuth(userinfo.Username(), pw)
 		}
 	}
-	return httpclient.FetchCached(c.httpClient, c.cache, req, timeout, func(r io.Reader) ([]Entry, error) {
+	return httpclient.FetchCached(c.httpClient, c.cache, rawURL, req, timeout, func(r io.Reader) ([]Entry, error) {
 		return ListUpcoming(r, now)
 	})
 }

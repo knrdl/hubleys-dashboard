@@ -113,7 +113,7 @@ func (c *Client) queryCurrentWeather(ctx context.Context, lang string, cfg *user
 		return nil, fmt.Errorf("building request: %w", err)
 	}
 
-	return httpclient.FetchCached(c.httpClient, c.cache, req, timeout, func(r io.Reader) (*CurrentWeather, error) {
+	return httpclient.FetchCached(c.httpClient, c.cache, req.URL.String(), req, timeout, func(r io.Reader) (*CurrentWeather, error) {
 		var apiResp owmCurrentResponse
 		if err := json.NewDecoder(r).Decode(&apiResp); err != nil {
 			return nil, fmt.Errorf("decoding response: %w", err)
@@ -141,7 +141,7 @@ func (c *Client) QueryWeatherForecast(ctx context.Context, lang string, cfg *use
 		return nil, fmt.Errorf("building request: %w", err)
 	}
 
-	return httpclient.FetchCached(c.httpClient, c.cache, req, c.maxTimeout, func(r io.Reader) ([]WeatherForecast, error) {
+	return httpclient.FetchCached(c.httpClient, c.cache, req.URL.String(), req, c.maxTimeout, func(r io.Reader) ([]WeatherForecast, error) {
 		var apiResp owmForecastResponse
 		if err := json.NewDecoder(r).Decode(&apiResp); err != nil {
 			return nil, fmt.Errorf("decoding response: %w", err)

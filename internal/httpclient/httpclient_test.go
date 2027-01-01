@@ -42,7 +42,7 @@ func TestFetchCachedSuccessAndCacheHit(t *testing.T) {
 	cache := httpcache.New(time.Minute, 100)
 	req := newRequest(t, server.URL+"/data?x=1")
 
-	got, err := FetchCached(server.Client(), cache, req, 5*time.Second, decodeString)
+	got, err := FetchCached(server.Client(), cache, req.URL.String(), req, 5*time.Second, decodeString)
 	if err != nil {
 		t.Fatalf("first fetch: %v", err)
 	}
@@ -50,7 +50,7 @@ func TestFetchCachedSuccessAndCacheHit(t *testing.T) {
 		t.Errorf("result = %q, want %q", got, "payload")
 	}
 
-	got, err = FetchCached(server.Client(), cache, newRequest(t, server.URL+"/data?x=1"), 5*time.Second, decodeString)
+	got, err = FetchCached(server.Client(), cache, server.URL+"/data?x=1", newRequest(t, server.URL+"/data?x=1"), 5*time.Second, decodeString)
 	if err != nil {
 		t.Fatalf("second fetch: %v", err)
 	}
@@ -61,7 +61,7 @@ func TestFetchCachedSuccessAndCacheHit(t *testing.T) {
 		t.Errorf("server calls = %d, want 1 (cache should prevent the second)", calls)
 	}
 
-	if _, err := FetchCached(server.Client(), cache, newRequest(t, server.URL+"/data?x=2"), 5*time.Second, decodeString); err != nil {
+	if _, err := FetchCached(server.Client(), cache, server.URL+"/data?x=2", newRequest(t, server.URL+"/data?x=2"), 5*time.Second, decodeString); err != nil {
 		t.Fatalf("third fetch: %v", err)
 	}
 	if calls != 2 {
@@ -115,7 +115,7 @@ func TestFetchCachedStatusError(t *testing.T) {
 	}))
 	defer server.Close()
 
-	_, err := FetchCached(server.Client(), httpcache.New(time.Minute, 100), newRequest(t, server.URL), 5*time.Second, decodeString)
+	_, err := FetchCached(server.Client(), httpcache.New(time.Minute, 100), server.URL, newRequest(t, server.URL), 5*time.Second, decodeString)
 	var statusErr *StatusError
 	if !errors.As(err, &statusErr) {
 		t.Fatalf("error = %v, want *StatusError", err)
@@ -139,7 +139,7 @@ func TestFetchCachedTransportError(t *testing.T) {
 		t.Fatalf("building request: %v", err)
 	}
 
-	_, err = FetchCached(http.DefaultClient, httpcache.New(time.Minute, 100), req, 5*time.Second, decodeString)
+	_, err = FetchCached(http.DefaultClient, httpcache.New(time.Minute, 100), req.URL.String(), req, 5*time.Second, decodeString)
 	var fetchErr *FetchError
 	if !errors.As(err, &fetchErr) {
 		t.Fatalf("error = %v, want *FetchError", err)
@@ -156,7 +156,7 @@ func TestFetchCachedDecodeErrorPassthrough(t *testing.T) {
 	defer server.Close()
 
 	decodeErr := errors.New("decode failed")
-	_, err := FetchCached(server.Client(), httpcache.New(time.Minute, 100), newRequest(t, server.URL), 5*time.Second,
+	_, err := FetchCached(server.Client(), httpcache.New(time.Minute, 100), server.URL, newRequest(t, server.URL), 5*time.Second,
 		func(io.Reader) (string, error) { return "", decodeErr })
 	if !errors.Is(err, decodeErr) {
 		t.Errorf("error = %v, want the raw decode error (unwrapped)", err)
@@ -175,7 +175,7 @@ func TestFetchCachedTimeout(t *testing.T) {
 	defer server.Close()
 
 	start := time.Now()
-	_, err := FetchCached(server.Client(), httpcache.New(time.Minute, 100), newRequest(t, server.URL), 50*time.Millisecond, decodeString)
+	_, err := FetchCached(server.Client(), httpcache.New(time.Minute, 100), server.URL, newRequest(t, server.URL), 50*time.Millisecond, decodeString)
 	var fetchErr *FetchError
 	if !errors.As(err, &fetchErr) {
 		t.Fatalf("error = %v, want *FetchError on timeout", err)
@@ -221,11 +221,11 @@ func TestFetchCachedDebugLogsOutboundRequest(t *testing.T) {
 
 	cache := httpcache.New(time.Minute, 100)
 	url := server.URL + "/data?x=1"
-	if _, err := FetchCached(server.Client(), cache, newRequest(t, url), 5*time.Second, decodeString); err != nil {
+	if _, err := FetchCached(server.Client(), cache, url, newRequest(t, url), 5*time.Second, decodeString); err != nil {
 		t.Fatalf("first fetch: %v", err)
 	}
 	// Cache hit: no outbound request, so no additional log record.
-	if _, err := FetchCached(server.Client(), cache, newRequest(t, url), 5*time.Second, decodeString); err != nil {
+	if _, err := FetchCached(server.Client(), cache, url, newRequest(t, url), 5*time.Second, decodeString); err != nil {
 		t.Fatalf("cached fetch: %v", err)
 	}
 
@@ -262,8 +262,47 @@ func TestFetchErrorMessageEmbedsURL(t *testing.T) {
 		t.Fatalf("building request: %v", err)
 	}
 
-	_, err = FetchCached(http.DefaultClient, httpcache.New(time.Minute, 100), req, 5*time.Second, decodeString)
+	_, err = FetchCached(http.DefaultClient, httpcache.New(time.Minute, 100), req.URL.String(), req, 5*time.Second, decodeString)
 	if err == nil || !strings.Contains(err.Error(), "appid=SECRET") {
 		t.Errorf("FetchError message should embed the request URL (callers must not echo it), got: %v", err)
+	}
+}
+
+func TestFetchResponseBodyLimit(t *testing.T) {
+	// security regression: outbound response bodies were unbounded — a
+	// malicious upstream could stream unlimited data (memory DoS). Bodies
+	// are now capped at maxResponseBytes.
+
+	// over the limit: fetch fails with errBodyTooLarge
+	big := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write(make([]byte, maxResponseBytes+1))
+	}))
+	defer big.Close()
+	_, err := Fetch(big.Client(), newRequest(t, big.URL), 5*time.Second, decodeString)
+	if !errors.Is(err, errBodyTooLarge) {
+		t.Fatalf("over-limit body: err = %v, want errBodyTooLarge", err)
+	}
+
+	// exactly at the limit: succeeds (no false positive at the boundary)
+	exact := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write(make([]byte, maxResponseBytes))
+	}))
+	defer exact.Close()
+	got, err := Fetch(exact.Client(), newRequest(t, exact.URL), 5*time.Second, decodeString)
+	if err != nil {
+		t.Fatalf("at-limit body: %v", err)
+	}
+	if len(got) != maxResponseBytes {
+		t.Fatalf("at-limit body: got %d bytes, want %d", len(got), maxResponseBytes)
+	}
+
+	// well under the limit: unchanged behavior
+	small := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte("payload"))
+	}))
+	defer small.Close()
+	got, err = Fetch(small.Client(), newRequest(t, small.URL), 5*time.Second, decodeString)
+	if err != nil || got != "payload" {
+		t.Fatalf("small body: got %q, err %v", got, err)
 	}
 }

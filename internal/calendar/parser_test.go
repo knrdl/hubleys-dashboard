@@ -1,6 +1,7 @@
 package calendar
 
 import (
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -536,5 +537,118 @@ func TestVTimezoneIgnored(t *testing.T) {
 	}
 	if entries[0].DTStart != "2024-01-15T09:00:00" {
 		t.Errorf("dtstart = %q, want floating", entries[0].DTStart)
+	}
+}
+
+func TestRRuleIntervalOverflowNoPanic(t *testing.T) {
+	// security regression: an INTERVAL that overflows time.Duration when
+	// multiplied by the frequency unit made step wrap to zero and the
+	// % step expansion panic — killing the whole process from a fetch
+	// goroutine. INTERVAL is now capped at parse time (maxRRuleInterval);
+	// the invalid rule is ignored and the event degrades to its master
+	// DTSTART (parseRRule errors are skipped, parser.go buildEvent).
+	ics := "BEGIN:VCALENDAR\r\n" +
+		"BEGIN:VEVENT\r\n" +
+		"UID:123\r\n" +
+		"DTSTART:20240101T100000Z\r\n" +
+		"RRULE:FREQ=SECONDLY;INTERVAL=36028797018963968;BYDAY=MO\r\n" +
+		"SUMMARY:hostile interval\r\n" +
+		"END:VEVENT\r\n" +
+		"END:VCALENDAR\r\n"
+	entries := parse(t, ics) // must not panic
+	if len(entries) != 1 {
+		t.Fatalf("got %d entries, want 1 (master event only)", len(entries))
+	}
+	if entries[0].DTStart != "2024-01-01T10:00:00Z" {
+		t.Errorf("dtstart = %q, want master DTSTART", entries[0].DTStart)
+	}
+
+	// boundary: the cap itself is accepted and expand must not panic
+	// (exercises the % step paths with the largest allowed step).
+	ics = "BEGIN:VCALENDAR\r\n" +
+		"BEGIN:VEVENT\r\n" +
+		"UID:123\r\n" +
+		"DTSTART:20240101T100000Z\r\n" +
+		"RRULE:FREQ=SECONDLY;INTERVAL=" + strconv.Itoa(maxRRuleInterval) + ";BYDAY=MO\r\n" +
+		"END:VEVENT\r\n" +
+		"END:VCALENDAR\r\n"
+	parse(t, ics) // must not panic
+}
+
+func TestParseEntryCap(t *testing.T) {
+	// security regression: hostile rules could expand to millions of
+	// entries (CPU/memory DoS). Parse output is capped at
+	// maxEntriesPerFeed and expansion stops early at the cap instead of
+	// truncating after the fact.
+
+	// sub-daily rule without COUNT: expansion stops at the cap.
+	ics := "BEGIN:VCALENDAR\r\n" +
+		"BEGIN:VEVENT\r\n" +
+		"DTSTART:20240115T000000Z\r\n" +
+		"RRULE:FREQ=SECONDLY\r\n" +
+		"SUMMARY:endless\r\n" +
+		"END:VEVENT\r\n" +
+		"END:VCALENDAR\r\n"
+	entries := parse(t, ics)
+	if len(entries) != maxEntriesPerFeed {
+		t.Fatalf("got %d entries, want cap %d", len(entries), maxEntriesPerFeed)
+	}
+
+	// RDATE flood: explicit dates are capped too.
+	var b strings.Builder
+	b.WriteString("BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nDTSTART:20240110T090000Z\r\n")
+	base := time.Date(2024, 1, 10, 9, 0, 0, 0, time.UTC)
+	for i := 1; i <= 1500; i++ {
+		b.WriteString("RDATE:" + base.Add(time.Duration(i)*time.Second).Format("20060102T150405Z") + "\r\n")
+	}
+	b.WriteString("END:VEVENT\r\nEND:VCALENDAR\r\n")
+	if entries := parse(t, b.String()); len(entries) != maxEntriesPerFeed {
+		t.Fatalf("rdate flood: got %d entries, want cap %d", len(entries), maxEntriesPerFeed)
+	}
+
+	// multiple events: reaching the cap stops further events expanding.
+	ics = "BEGIN:VCALENDAR\r\n" +
+		"BEGIN:VEVENT\r\nDTSTART:20240115T000000Z\r\nRRULE:FREQ=SECONDLY\r\nSUMMARY:first\r\nEND:VEVENT\r\n" +
+		"BEGIN:VEVENT\r\nDTSTART:20240116T000000Z\r\nRRULE:FREQ=SECONDLY\r\nSUMMARY:second\r\nEND:VEVENT\r\n" +
+		"END:VCALENDAR\r\n"
+	entries = parse(t, ics)
+	if len(entries) != maxEntriesPerFeed {
+		t.Fatalf("multi-event: got %d entries, want cap %d", len(entries), maxEntriesPerFeed)
+	}
+	for _, e := range entries {
+		if e.Summary != "first" {
+			t.Fatalf("multi-event: later event was expanded anyway: %q", e.Summary)
+		}
+	}
+}
+
+func TestParseComponentNestingDepthCap(t *testing.T) {
+	// security regression: deeply nested BEGIN lines overflowed the
+	// recursive collectEvents walk (fatal stack overflow, process death).
+	// Nesting is now capped at parse time (maxComponentDepth).
+	wrap := func(depth int) string {
+		var b strings.Builder
+		b.WriteString("BEGIN:VCALENDAR\r\n")
+		for i := 0; i < depth; i++ {
+			b.WriteString("BEGIN:X\r\n")
+		}
+		b.WriteString("BEGIN:VEVENT\r\nDTSTART:20240115T090000Z\r\nSUMMARY:deep\r\nEND:VEVENT\r\n")
+		for i := 0; i < depth; i++ {
+			b.WriteString("END:X\r\n")
+		}
+		b.WriteString("END:VCALENDAR\r\n")
+		return b.String()
+	}
+
+	// within the cap: parses, event found through the nesting
+	// (VCALENDAR + VEVENT add two levels on top of the wrappers).
+	entries := parse(t, wrap(maxComponentDepth-2))
+	if len(entries) != 1 {
+		t.Fatalf("within cap: got %d entries, want 1", len(entries))
+	}
+
+	// over the cap: parse error, no panic
+	if _, err := Parse(strings.NewReader(wrap(maxComponentDepth+10)), winFrom, winTo); err == nil {
+		t.Fatal("over cap: expected nesting error, got nil")
 	}
 }

@@ -1017,6 +1017,54 @@ func TestSettingsAdminTabGating(t *testing.T) {
 	}
 }
 
+// TestSettingsAdminPageGating guards the direct-URL gate on the admin
+// settings page (user decision — the old app rendered it for every user;
+// nav tab gating alone left /settings/admin reachable by URL). Same 403
+// as the admin reload POST. Single-user mode is unaffected: everyone is
+// admin there (user.go).
+func TestSettingsAdminPageGating(t *testing.T) {
+	dir := t.TempDir()
+	userCfgSrv, err := userconfig.NewServer(dir)
+	if err != nil {
+		t.Fatalf("userconfig server: %v", err)
+	}
+	weatherClient := weather.NewClient("", time.Minute, 100, time.Second, time.Second)
+	sysSrv := sysconfig.NewServer(&sysconfig.FileSysconfig{})
+	envCfg := &envconfig.Config{
+		HTTPHeaderUserID: "Remote-User",
+		Admins:           []string{"user:boss"},
+	}
+	handler := user.Middleware(envCfg, testSettingsMux(userCfgSrv, weatherClient, sysSrv, envCfg))
+
+	get := func(userid, path string) *httptest.ResponseRecorder {
+		t.Helper()
+		req := httptest.NewRequest(http.MethodGet, path, nil)
+		req.Header.Set("Remote-User", userid)
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		return rec
+	}
+
+	// Non-admin: 403, no admin page content.
+	if rec := get("alice", "/settings/admin"); rec.Code != http.StatusForbidden {
+		t.Errorf("GET /settings/admin as non-admin: status = %d, want 403", rec.Code)
+	} else if strings.Contains(rec.Body.String(), `action="./admin"`) {
+		t.Error("GET /settings/admin as non-admin: admin page content rendered")
+	}
+
+	// Admin: 200 with the reload form.
+	if rec := get("boss", "/settings/admin"); rec.Code != http.StatusOK {
+		t.Errorf("GET /settings/admin as admin: status = %d, want 200, body: %s", rec.Code, rec.Body.String())
+	} else if !strings.Contains(rec.Body.String(), `action="./admin"`) {
+		t.Error("GET /settings/admin as admin: reload form missing")
+	}
+
+	// Other tabs stay reachable for non-admins.
+	if rec := get("alice", "/settings/system"); rec.Code != http.StatusOK {
+		t.Errorf("GET /settings/system as non-admin: status = %d, want 200", rec.Code)
+	}
+}
+
 // TestSettingsTabRecorderScript guards that every settings tab page loads
 // settings.js, which records the opened tab in localStorage for the
 // /settings interstitial redirect. The script tag lives in the shared

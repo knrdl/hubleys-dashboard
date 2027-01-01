@@ -180,6 +180,14 @@ func SettingsHandler(userCfgSrv *userconfig.Server, weatherClient *weather.Clien
 			renderNotFound(w, r, userCfgSrv, weatherClient, translator)
 			return
 		}
+		// The admin page itself is admin-only (user decision — the old app
+		// rendered it for every user; only the nav tab was hidden, leaving
+		// /settings/admin reachable by direct URL). Same guard as the
+		// admin reload POST.
+		if page == "admin" && !u.IsAdmin {
+			response.Error(w, http.StatusForbidden, "user is not admin")
+			return
+		}
 
 		settings := userCfgSrv.Get(u.UserID)
 		showWeather, weatherNotConfigured := weatherHeaderState(settings, weatherClient)
