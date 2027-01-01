@@ -113,6 +113,8 @@ func queryUnsplashImageURL(ctx context.Context, envCfg *envconfig.Config, query 
 	if err != nil {
 		return "", fmt.Errorf("building request: %w", err)
 	}
+	// Old app: console.debug('fetch', input) in src/lib/server/fetch.ts.
+	slog.Debug("fetch", "url", req.URL.String())
 	res, err := unsplashHTTPClient.Do(req)
 	if err != nil {
 		return "", fmt.Errorf("fetching unsplash: %w", err)

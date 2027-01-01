@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"time"
 
@@ -49,6 +50,11 @@ func FetchCached[T any](httpClient *http.Client, cache *httpcache.Cache, req *ht
 
 	reqCtx, cancel := context.WithTimeout(req.Context(), timeout)
 	defer cancel()
+
+	// Old app: console.debug('fetch', input) in src/lib/server/fetch.ts —
+	// every outbound request is listed in the debug log. Cache hits return
+	// above and make no request, so nothing is logged for them.
+	slog.Debug("fetch", "url", req.URL.String())
 
 	res, err := httpClient.Do(req.WithContext(reqCtx))
 	if err != nil {

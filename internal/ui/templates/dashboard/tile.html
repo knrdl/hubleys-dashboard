@@ -17,7 +17,7 @@
     <div class="tile-wrap">
         <a href="{{.URL.Value}}"
            class="tile"
-           {{if .URL.Target}}target="{{.URL.Target}}"{{else}}target="_blank"{{end}}
+           target="{{.URL.HTMLTarget}}"
            rel="noopener noreferrer">
             {{- template "tile-body" .}}
         </a>
@@ -30,7 +30,7 @@
 {{- else if .URL}}
     <a href="{{.URL.Value}}"
        class="tile"
-       {{if .URL.Target}}target="{{.URL.Target}}"{{else}}target="_blank"{{end}}
+       target="{{.URL.HTMLTarget}}"
        rel="noopener noreferrer">
         {{- template "tile-body" .}}
     </a>

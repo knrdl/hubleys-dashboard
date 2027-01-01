@@ -23,7 +23,10 @@ func TestHTMLTarget(t *testing.T) {
 	}
 	for in, want := range cases {
 		if got := (&SearchEngine{Target: in}).HTMLTarget(); got != want {
-			t.Errorf("HTMLTarget(%q) = %q, want %q", in, got, want)
+			t.Errorf("SearchEngine.HTMLTarget(%q) = %q, want %q", in, got, want)
+		}
+		if got := (&URL{Target: in}).HTMLTarget(); got != want {
+			t.Errorf("URL.HTMLTarget(%q) = %q, want %q", in, got, want)
 		}
 	}
 }

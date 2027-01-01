@@ -356,6 +356,42 @@ func TestDashboardTileLogoURL(t *testing.T) {
 	}
 }
 
+// --- Tile link targets (old app: Tile.svelte's replace chain) ---
+
+func TestDashboardTileTargetMapping(t *testing.T) {
+	data := searchbarTestData(nil) // no search engines: no form target="_blank" noise
+	data.Sections[0].Tiles = []*sysconfig.Tile{
+		{Title: "Default", URL: &sysconfig.URL{Value: "https://a.example.com"}},                     // "" → _blank
+		{Title: "NewTab", URL: &sysconfig.URL{Value: "https://b.example.com", Target: "new-tab"}},   // → _blank
+		{Title: "SameTab", URL: &sysconfig.URL{Value: "https://c.example.com", Target: "same-tab"}}, // → _self
+		{Title: "RawSelf", URL: &sysconfig.URL{Value: "https://d.example.com", Target: "_self"}},    // passes through
+		{ // URL + menu: the mixed branch renders the target too
+			Title: "Mixed",
+			URL:   &sysconfig.URL{Value: "https://e.example.com", Target: "same-tab"}, // → _self
+			Menu: &sysconfig.Menu{Tiles: []*sysconfig.Tile{
+				{Title: "Sub", URL: &sysconfig.URL{Value: "https://f.example.com", Target: "new-tab"}}, // → _blank
+			}},
+		},
+	}
+	html := renderDashboard(t, data)
+
+	for marker, want := range map[string]int{
+		`target="_blank"`: 3, // Default, NewTab, Sub
+		`target="_self"`:  3, // SameTab, RawSelf, Mixed
+	} {
+		if got := strings.Count(html, marker); got != want {
+			t.Errorf("count of %s = %d, want %d", marker, got, want)
+		}
+	}
+	// The friendly names must never reach the HTML: a raw target="same-tab"
+	// would open a named window, not the same tab (old app maps them).
+	for _, raw := range []string{`target="same-tab"`, `target="new-tab"`} {
+		if strings.Contains(html, raw) {
+			t.Errorf("unmapped target rendered: %s", raw)
+		}
+	}
+}
+
 // --- Messages (old app: src/routes/messages/Widget.svelte) ---
 
 func TestDashboardMessagesRender(t *testing.T) {

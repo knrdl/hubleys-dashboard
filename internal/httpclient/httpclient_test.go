@@ -4,9 +4,11 @@ import (
 	"context"
 	"errors"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -140,6 +142,71 @@ func TestFetchCachedTimeout(t *testing.T) {
 	}
 	if elapsed := time.Since(start); elapsed > 250*time.Millisecond {
 		t.Errorf("timeout took %v, want well under the server's 300ms sleep", elapsed)
+	}
+}
+
+// captureHandler is a slog.Handler that records every record, for tests
+// asserting on debug log output. Not parallel-safe by design: tests swap
+// slog.Default and restore it, and this package's tests never run in
+// parallel.
+type captureHandler struct {
+	mu      *sync.Mutex
+	records *[]slog.Record
+}
+
+func (h *captureHandler) Enabled(_ context.Context, _ slog.Level) bool { return true }
+func (h *captureHandler) Handle(_ context.Context, r slog.Record) error {
+	h.mu.Lock()
+	*h.records = append(*h.records, r.Clone())
+	h.mu.Unlock()
+	return nil
+}
+func (h *captureHandler) WithAttrs(_ []slog.Attr) slog.Handler { return h }
+func (h *captureHandler) WithGroup(_ string) slog.Handler      { return h }
+
+// TestFetchCachedDebugLogsOutboundRequest guards the old-app parity rule
+// (src/lib/server/fetch.ts: console.debug('fetch', input)): every actual
+// outbound request is listed in the debug log, cache hits are not.
+func TestFetchCachedDebugLogsOutboundRequest(t *testing.T) {
+	var mu sync.Mutex
+	var records []slog.Record
+	old := slog.Default()
+	slog.SetDefault(slog.New(&captureHandler{mu: &mu, records: &records}))
+	defer slog.SetDefault(old)
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte("payload"))
+	}))
+	defer server.Close()
+
+	cache := httpcache.New(time.Minute, 100)
+	url := server.URL + "/data?x=1"
+	if _, err := FetchCached(server.Client(), cache, newRequest(t, url), 5*time.Second, decodeString); err != nil {
+		t.Fatalf("first fetch: %v", err)
+	}
+	// Cache hit: no outbound request, so no additional log record.
+	if _, err := FetchCached(server.Client(), cache, newRequest(t, url), 5*time.Second, decodeString); err != nil {
+		t.Fatalf("cached fetch: %v", err)
+	}
+
+	mu.Lock()
+	defer mu.Unlock()
+	if len(records) != 1 {
+		t.Fatalf("log records = %d, want 1 (only the actual request)", len(records))
+	}
+	rec := records[0]
+	if rec.Message != "fetch" {
+		t.Errorf("record message = %q, want \"fetch\"", rec.Message)
+	}
+	var gotURL string
+	rec.Attrs(func(a slog.Attr) bool {
+		if a.Key == "url" {
+			gotURL = a.Value.String()
+		}
+		return true
+	})
+	if gotURL != url {
+		t.Errorf("logged url = %q, want %q", gotURL, url)
 	}
 }
 

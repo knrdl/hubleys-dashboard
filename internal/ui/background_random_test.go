@@ -1,7 +1,9 @@
 package ui
 
 import (
+	"context"
 	"encoding/json"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -373,5 +375,33 @@ func TestBackgroundRandomHandlerUnsplash(t *testing.T) {
 		if strings.Contains(rec.Body.String(), bad) {
 			t.Errorf("invalid upstream URL %q leaked into the client response: %s", bad, rec.Body.String())
 		}
+	}
+}
+
+// TestQueryUnsplashDebugLogsRequest guards the old-app parity rule
+// (src/lib/server/fetch.ts: console.debug('fetch', input)): the unsplash
+// request is listed in the debug log (this fetch bypasses FetchCached).
+func TestQueryUnsplashDebugLogsRequest(t *testing.T) {
+	stub := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"urls":{"full":"https://images.unsplash.com/photo-1"}}`))
+	}))
+	defer stub.Close()
+	oldBase := unsplashAPIBaseURL
+	unsplashAPIBaseURL = stub.URL
+	defer func() { unsplashAPIBaseURL = oldBase }()
+
+	var buf strings.Builder
+	prev := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&buf, &slog.HandlerOptions{Level: slog.LevelDebug})))
+	defer slog.SetDefault(prev)
+
+	envCfg := &envconfig.Config{UnsplashAPIKey: "SECRET"}
+	if _, err := queryUnsplashImageURL(context.Background(), envCfg, "beach"); err != nil {
+		t.Fatalf("queryUnsplashImageURL: %v", err)
+	}
+	out := buf.String()
+	if !strings.Contains(out, "msg=fetch") || !strings.Contains(out, stub.URL+"/photos/random") {
+		t.Errorf("debug log missing the fetch record, got: %s", out)
 	}
 }

@@ -30,14 +30,28 @@ func (e *SearchEngine) AutocompleteParam() string {
 	return e.AutocompleteParameter
 }
 
-// HTMLTarget maps the configured target to an HTML form target.
-func (e *SearchEngine) HTMLTarget() string {
-	target := e.Target
+// htmlTarget maps a configured target to an HTML target attribute value:
+// empty defaults to "new-tab", and the friendly names map to _blank/_self
+// (old app: the replace chain in Tile.svelte and search/Widget.svelte).
+// Raw HTML targets (_self, _blank, _parent, _top) pass through unchanged.
+func htmlTarget(target string) string {
 	if target == "" {
 		target = "new-tab"
 	}
 	target = strings.ReplaceAll(target, "new-tab", "_blank")
 	return strings.ReplaceAll(target, "same-tab", "_self")
+}
+
+// HTMLTarget maps the configured target to an HTML form target.
+func (e *SearchEngine) HTMLTarget() string {
+	return htmlTarget(e.Target)
+}
+
+// HTMLTarget maps the tile URL's configured target to an HTML link target
+// (old app: Tile.svelte's replace chain — a raw "same-tab" would open a
+// named window instead of the same tab).
+func (u *URL) HTMLTarget() string {
+	return htmlTarget(u.Target)
 }
 
 // QueryParams extracts the query params of the search URL in order,
